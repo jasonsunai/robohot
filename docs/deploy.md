@@ -5,8 +5,8 @@
 需要一台装了 Docker（带 Compose）的机器。云服务器建议至少 2 核、4 GB 内存，构建镜像时要用到。
 
 ```bash
-git clone https://github.com/KKKKhazix/AIHOT.git myhot
-cd myhot
+git clone https://github.com/jasonsunai/robohot.git robohot
+cd robohot
 node scripts/init-env.ts --llm-key <你的模型 API Key>
 ```
 
@@ -26,7 +26,7 @@ RSS、分享链接、站点地图和 Agent Markdown 中的绝对链接都使用�
 docker compose up -d --build
 ```
 
-启动后打开 `http://服务器地址:3000`，后台在 `/admin`，用管理员密码登录。第一次启动会导入示范信源，一两分钟后开始出现内容；第一次导入的一百多条资料大约半小时处理完（每条都要预筛、评分、结构化、写标题摘要，再归组）。
+启动后打开 `http://服务器地址:3000`，后台在 `/admin`，用管理员密码登录。本仓库首次启动会导入机器人信源配置。当前种子配置仅保留500条已启用信源，其中498条进入编辑流程，ROS与NVIDIA论坛两条保持隔离。历史未启用的490条已从仓库当前配置移除，验收证据仍作为历史档案保留。抓取、模型处理和归组完成后才会出现内容，不保证固定等待时长。逐源结果、覆盖边界和已有数据库同步步骤见 [全部机器人信源接入验收](robotics-source-integration.md)。
 
 `docker compose` 会起五个容器：`db`（PostgreSQL 17）、`setup`（每次启动先跑数据库迁移和种子数据，然后退出）、`api`、`worker`（抓取、模型处理、定时任务）、`web`（网页）。`web` 只接收网站地址、API 地址等网页配置，通过 HTTP 读取 API；数据库、模型和管理员密钥，以及数据卷，只交给后端容器。
 
@@ -54,7 +54,7 @@ TRUST_PROXY=true           # 访客地址从 Caddy 转来的请求头里读
 docker compose --profile https up -d --build
 ```
 
-已经有 Nginx 的话，不用 Caddy，把站点反向代理到 `http://127.0.0.1:3000`，带上 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`，并在 `.env` 里设 `TRUST_PROXY=true`。`SITE_URL` 一定要写成读者实际访问的地址：生成的链接、RSS、分享图和 MCP 都用它。
+已经有 Nginx 的话，不用 Caddy，把站点反向代理到 `http://127.0.0.1:3000`，带上 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` 和 `proxy_set_header X-Forwarded-Proto $scheme;`，并在 `.env` 里设 `TRUST_PROXY=true`。`SITE_URL` 一定要写成读者实际访问的地址：生成的链接、RSS、分享图和 MCP 都用它。
 
 MCP 默认接受 `SITE_URL` 的主机以及 `localhost`、`127.0.0.1`、`[::1]`。额外主机用 `MCP_ALLOWED_HOSTS` 配置，以逗号分隔，例如 `extra.example:8443,[2001:db8::1]`。主机名不区分大小写，IPv6 必须加方括号；可带 0–65535 的十进制端口，匹配时忽略端口。包含路径、用户信息或非法端口的配置不会生效。`127.1` 等别名需要明确列入；此配置只影响 Host 校验，不扩大浏览器 Origin 许可。
 
@@ -62,7 +62,43 @@ MCP 默认接受 `SITE_URL` 的主机以及 `localhost`、`127.0.0.1`、`[::1]`�
 
 ### 更新
 
-正文原生视频修复会为已有可用视频补播放控件，并去掉空播放器，不写回文章、不调用模型。旧版清洗时已经丢弃的媒体地址无法从存档恢复；升级不批量重新抽取，已有成功正文会跳过抽取，内容哈希相同时重新抽取也可能保留原 HTML。后续新正文按[信源说明](sources.md)保留原生视频，文件继续由浏览器直连原站，签名地址可能过期。
+2026-11-18 正文版本：站点语言切换保留在左下角，正文原文／译文选择保持当前站点、标题和导读语言；第一方详情API支持显式 `body=translation`，其他默认英文出口不变。详情区分待执行、部分完成和耗尽失败。正文每批最多32段及3500字符，热点英文无效回答增加一次回执约束的英文纠错，旧 `invalid` 队列结果可进入这一有限修复版本。无新迁移，不重置存量正文尝试次数。见[排查与验收](custom/body-versions-and-pending-2026-11-18.md)。
+
+2026-11-17 全文开通：按站主指令冻结462个当前启用信源，站内精选全文开启，再分发权限不变。历史来源重投影的正文任务优先级0、新增正文优先级10，分段续传和预算等待保留优先级。无新迁移；需通过正常来源编辑更新现有运行库，seed不会覆盖已有来源。范围与执行验收见[全文开通记录](custom/fulltext-activation-2026-11-17.md)。
+
+2026-11-17 事件翻译：新增 `translation.story` 队列，事件与成员变化、综述提交事务内入队，热点榜更新优先补齐缺稿与过期稿；历史任务改为登记补漏，保留原游标。无新迁移、不删除历史数据，详见[行为与验收](custom/story-translation-2026-11-17.md)。
+
+2026-11-17 导读恢复：`7c65183` 修复有真实样本的金额、币种、日期与序数校验问题，固定55篇历史缺稿已恢复；24篇复用缓存、31篇使用审核修订稿。包含4篇中文标题／摘要结构或倍数表述修订，保留原始材料、选稿、许可、付费回执及纠错次数。没有新迁移或新增翻译请求，备份、逐篇结果和验证边界见[恢复验收](custom/copy-restore-2026-11-17.md)。
+
+2026-11-17 已将 `736902e` 部署到生产，`0093`–`0108` 共16条迁移完成，保留历史译文、付费回执和现有全文许可。公网验收、备份位置及历史缺稿处理顺序见[本次部署记录](custom/immediate-translation-release-2026-11-17.md)。
+
+2026-11-17 导读与精选全文改为发布后入队，新增迁移 `0095`–`0108`，保存翻译状态、分段进度与付费回执关联。先备份、停止旧服务并完成迁移，再启动新版服务。回退请使用兼容基线并保留新表、列和迁移记录，避免重复购买已收到的回答。上线盘点、运行观察及回退步骤见[即时翻译实施记录](custom/immediate-translation-2026-11-17.md)。
+
+2026-11-16 上游后续适配新增 `0093_embeddings_text_hash_idx.sql`、`0094_translation_requests.sql`。先完成迁移，再启动新版 API 和 worker，并重建 Web。前者为同文本向量复用建立在线并发索引，后者保存按文章、语言和版本区分的翻译重试身份。迁移只建索引、建表。向量成功入库时，同一事务移除对应回执中的重复向量，保留请求与用量记录；已有历史回执按原数据保留。回退应用时保留新表和索引，再次升级仍需使用这些翻译身份，避免已付费回答丢失关联。`site/site.ts` 新增 `NAV.hidden`、`SEO_TITLES`、`SITE_VERIFICATION`，默认均为空；文件式站长验证继续由现有 `site-verification` 模块提供。行为范围、真实文章对照与验证结果见[后续适配记录](custom/upstream-followups-2026-11-16.md)。
+
+2026-11-15 上游优先改动：新增迁移 `0083`、`0085`、`0089`。信源发布时间保留原始日期或时间精度，历史数据不猜测精度；可信的 24 小时内预告接近发布时间时重新处理。正文仅排版、图片或链接变化时，同步可对应的中英文模型译文，不重做内容评分。运行中的备份会在迁移前等待，超时则停止迁移。完整范围与本地验证见[合入记录](custom/upstream-priority-2026-11-15.md)。
+
+2026-11-11 磁盘清理已按站主要求保留当前镜像 `6ad358c1930c…` 和上一版镜像 `d36e1e60a18c…`，保留三个生产卷、当前新增备份及此前最近的完整历史备份。更早的 15 个本地备份目录、历史测试卷和旧镜像已清理。恢复资料的位置、具体备份时点及验证结果见[磁盘清理记录](custom/disk-cleanup-2026-11-11.md)。
+
+2026-11-10英文上线交接：站主授权忽略56项历史阻塞、带待译积压立即开放英文，三个主服务统一部署并启用`ENGLISH_PUBLIC_ENABLED=true`。原夜间独立回填已停用，CLI、Compose入口和夜间执行代码移除；正式Worker的四个英文任务全天扫描历史、新增及修订内容。原`/data/bilingual-backfill`活动断点先存档到私有部署备份，再删除；这不删除已生成译文、中文内容或付费回执，未就绪英文继续隐藏。原清单格式辅助代码仅供历史诊断记录使用。此次授权覆盖下文早期“所有历史稿全部就绪后才开放”的发布限制；完整校验器不被改成虚假通过。完整上线记录保留在非公开工作区。以下按原日期保留历史升级说明。
+
+双语准备阶段（2026-10-31）：新增 `0063`–`0067` 五个仅建表的在线迁移，保存英文文章、事件、期刊文案和独立精选增量；`0068` 是英文账本历史快照分页所需的在线并发索引；`0069` 建立按引用帖 ID 复用的英文引用译稿表；`0070` 为跨文章引用就绪核对建立在线并发索引。迁移不回填、不删除现有数据，旧版应用可继续忽略这些表。新增 `ENGLISH_PUBLIC_ENABLED`，默认 `false`，在历史内容、许可、缓存、机器出口与正式英文法律文本全部验收前保持关闭。开启前需先完成双语内容、许可、缓存、机器出口与正式英文法律文本的验收；回退应用无需撤销新表，已生成的英文稿保留，不能改写历史迁移。
+
+Compose 通过同一 `ENGLISH_PUBLIC_ENABLED` 插值把英文开关传给 `api`、`worker` 和 `web`。完成上线门槛并切换开关时，须同时重建这三个服务；仅重启 API 不会开放英文网页。此前自行维护的 Compose 配置也须把该值传给 Web。
+
+站主决定历史数据回填延后到生产部署。上线时先完成真实 `T0`、回填、`T_open` 和外层代理验收；未完成时继续保持英文公开开关关闭。
+
+2026-11-03 增加夜间历史回填脚本：北京时间 19:00–次日 08:00 工作，07:56:45 起停止发起后续请求并收尾，保存固定历史清单与进度，直到完成。英文关闭期间 Worker 不再注册四个全天英文任务；更新后须先重启 Worker 清理旧计划，再启用独立回填服务。英文开放并重启 Worker 后恢复全天增量。脚本不迁移、不改模型设置或预算、不自动开放英文；启动示例与独立 Compose 服务配置见该说明。
+
+英文开放后，中英文网页及可撤稿内容相关的 API、Feed、Markdown、OG、站点地图均返回 `no-store`；图片代理仍沿用原有签名有效期和缓存策略，须在真实许可撤权验收中单独核对。首次开启前须清理此前已存的中文动态响应缓存，并核对自建 CDN/Nginx 是否遵守 `no-store`。应用无法替外部缓存执行清除。
+
+本地或部署后运行 `node scripts/smoke.ts --base http://localhost:3000 --english closed` 验证关闭状态；完成 `T_open` 门槛并实际开启后改用 `--english open`。检查包含英文页面、Feed、发现文件、精选快照以及仅保留中文的 `/admin`。该命令验证入口和响应类型，撤稿与许可收紧仍需按实施方案在真实外层代理路径单独验收。
+
+2026-10-17信源清理：仓库删除490条未启用定义，只保留500条已启用配置。本次未修改运行库、删除历史文章或付费回执；已有站点升级时，`seed`和现有同步脚本不会自动删除数据库中不在配置里的旧信源。若需同步删除运行库记录，须另行确认目标和关联数据处理，不能将清理仓库配置当作已完成数据库清理。见[清理记录](custom/source-removal-490-2026-10-17.md)。
+
+本站提供自动部署脚本：`bash scripts/deploy.sh` 保留数据库并完成构建、备份、迁移、启动和健康检查。`bash scripts/deploy.sh reset-db` 会在备份和确认后**删除全部数据库数据**，包含校准样本、Prompt 草稿、评测记录与后台设置，然后重新迁移并初始化信源。用法、删除范围及恢复步骤见[自动部署与数据库重置](custom/deploy-script.md)；HTTPS 部署须加 `--https`。
+
+正文原生视频修复会为已有可用视频补播放控件，并去掉空播放器，不写回文章、不调用模型。旧版清洗时已经丢弃的媒体地址无法从存档恢复；升级不批量重新抽取，已有成功正文会跳过抽取。后续新正文按[信源说明](sources.md)保留原生视频，文件继续由浏览器直连原站，签名地址可能过期。
 
 先按下方 [备份](#备份) 一节备份。构建完成后停止旧服务，再运行迁移和新版服务：
 
@@ -79,7 +115,19 @@ docker compose run --rm setup && docker compose up -d
 
 下面按时间从新到旧列出每次更新要注意的事。
 
-日报缺期告警按北京时间的具体日期跟踪，跨午夜不会自动恢复；只有对应日报存在才发恢复通知。新缺期检查最近 7 个日历日（含今天），不早于最早的日报或 reports.compose 运行记录；没有历史记录时只检查今天。已告警的日期即使超出 7 天仍保留，关闭采集/模型或 worker 启动宽限期也不会把缺期当成恢复。旧的 report.daily 状态自动按首次告警时间迁移，保留提醒间隔。出刊后两小时告警、每小时提醒及飞书开关保持不变；无需数据库迁移。自定义 responder 若按旧 `report.daily` 精确匹配，需改为识别 `report.daily:YYYY-MM-DD` 日期键。
+#### 机器人分类一致性（2026 年 10 月 12 日）
+
+保持首页六类、技术方向十类、内容形态九类及其名称、顺序、网址和匹配标签，统一页面说明与模型归类边界。内容理解与结构抽取共用内容形态规则，内容理解与评分共用七种内容类型定义；评分权重和精选门槛不变。新内容不再以“开源/仓库”“安全/对齐”为主标签，改按材料实际的发布、研究、评测、教程、观点、趋势、行业或政策归类；“其他”和“非机器人/通用工具”保留。
+
+历史文章与旧标签不自动映射、不批量删除、不调用模型重标，无数据库迁移或新环境变量。提示词版本随共享规则变化更新。构建前端并重启 API 和 worker 后使用新口径；已有文章的主题归属仍由已有标签决定，修正页面说明不会自动重新分类。口径与验证见[分类一致性说明](custom/robotics-classification-consistency.md)。
+
+#### 机器人技术方向（2026 年 10 月 12 日）
+
+技术方向与模型标签统一为十类，覆盖具身、四足、机械臂和移动机器人。需构建前端并重启 API 和 worker，主题配置及提示词在进程启动时读取。公司、内容形态、评分门槛与环境变量不变，没有数据库迁移或历史数据删除。
+
+删除旧技术入口 `/topics/coding`、`/topics/reasoning`、`/topics/image-gen`、`/topics/video`、`/topics/on-device`、`/topics/open-source`、`/topics/mcp`，对应站内主题 API 也返回 404。其余可对应主题保留原网址标识。历史标签不自动映射或重新调用模型，新方向计数可能下降或暂时为空；需要补齐的历史报道在后台核对后逐条纠正标签。完整目录、归类边界与升级影响见 [技术方向说明](custom/robotics-technical-directions.md)。
+
+日报缺期告警按北京时间的具体日期跟踪，跨午夜不会自动恢复；只有对应日报存在才发恢复通知。缺期检查最近 7 个日历日（含今天），不早于最早的日报或 reports.compose 运行记录；没有历史记录时只检查今天。超出检查窗口仍未补出的缺期会通知一次并停止提醒；关闭采集/模型或 worker 启动宽限期不会把缺期当成恢复。旧的 report.daily 状态自动按首次告警时间迁移，保留提醒间隔。出刊后两小时告警、每小时提醒及飞书开关保持不变；无需数据库迁移。自定义 responder 若按旧 `report.daily` 精确匹配，需改为识别 `report.daily:YYYY-MM-DD` 日期键。
 
 #### 原帖展示与引擎同步（2026 年 10 月 6 日）
 
@@ -140,7 +188,8 @@ MCP 的 `subscriptions/listen` 现在立即返回 HTTP 404 和 JSON-RPC `-32601 
 
 **工具与修复**：
 
-- **综述评测**：`scripts/eval-story-digests.ts` 从库里导出真实事件，在同一批事件上把现有提示词和候选提示词并排跑，见 [综述评测](story-digest-evaluation.md)。三个评测脚本共用 `scripts/eval-tools.ts`；`eval-selection.ts` 的 `--n`、`--concurrency` 和模型名写错时直接报错。
+- **精选与校准（本站模块）**：后台新增 `/admin/calibration`，维护人工样本、实验 Prompt 和四种校准任务。模块迁移 0058–0062 只增加五张表；更新 API、worker 与 Web 后生效，具体操作和验证见[实施记录](custom/selection-calibration-implementation.md)。Prompt 草稿只导出，仍按原发布流程采用。
+- **综述评测**：`scripts/eval-story-digests.ts` 从库里导出真实事件，在同一批事件上把现有提示词和候选提示词并排跑，见 [综述评测](story-digest-evaluation.md)。三个评测脚本共用 `packages/backend/src/evaluation/tools.ts`；`eval-selection.ts` 的 `--n`、`--concurrency` 和模型名写错时直接报错。
 - **迁移不阻塞读写**：新迁移每个文件只放一条允许在线执行的语句，不整表回填或重写，建索引用 `CREATE INDEX CONCURRENTLY IF NOT EXISTS`；CI 用 `scripts/check-migrations.ts` 检查。统计维护只针对明确的表和列，规则见 [架构](architecture.md#数据库迁移)。
 - MCP 请求有大小上限，错误日志去掉凭据。
 - 桌面侧栏放大后显示细滚动条。
@@ -187,6 +236,29 @@ MCP 的 `subscriptions/listen` 现在立即返回 HTTP 404 和 JSON-RPC `-32601 
 - **3.x 的 `/agent` 默认打开 Agent Markdown**，MCP 的接入说明在 `/agent?tab=mcp`；当前接入页见上方“站点文件搬进 `site/`”。
 - **飞书内容群只推 `T1`、`T1_5` 信源的精选。**
 
+### 公众号72小时周期升级（2026-11-15）
+
+新增迁移 `0090` 添加1–4320分钟的范围约束（`NOT VALID`），`0091` 单独验证，`0092` 删除原1–1440分钟约束；无历史数据删除或批量回填。先完成迁移，再通过管理更新流程将已确认的公司公众号标为 `company` 并设置4320分钟，保留启停与采集游标。角色变更走原有发布重投影流程。回退旧代码时保留扩展后的约束；旧后台不能保存超过1440分钟的间隔，也不识别新角色，若需完整回退，应依据本次逐源审计恢复角色与间隔，不应直接恢复旧约束来阻断现有4320分钟记录。
+
+### 公司公众号一周周期升级（2026-11-26）
+
+迁移 `0109`–`0111` 将 `mp_account` 且 `publisherRole=company` 的间隔上限扩到 10080 分钟，其余信源的上限维持 4320 分钟。新 worker 从上次成功检查列表的时间按 7 天排程。完成迁移并替换旧 worker 后，对现有公司公众号同步后台显示的间隔和下次列表时间。线上快照共 35 条，含历史暂停源。
+
+```sql
+UPDATE sources
+SET interval_minutes = 10080,
+    next_fetch_at = CASE
+      WHEN pg_input_is_valid(cursor->>'lastCheckedAt', 'timestamptz')
+        THEN (cursor->>'lastCheckedAt')::timestamptz + interval '168 hours'
+      ELSE next_fetch_at
+    END,
+    updated_at = now()
+WHERE kind = 'mp_account' AND config->>'publisherRole' = 'company' AND interval_minutes <> 10080
+RETURNING id, enabled, interval_minutes, next_fetch_at;
+```
+
+该操作只更新周期字段及更新时间，保留采集游标、已发现待取正文和启停状态。旧 worker 的排程规则是 72 小时。回退时可保留新约束，将上面语句中的目标值和时间偏移分别改为 4320 分钟和 72 小时，再核对后台记录。
+
 ### 备份
 
 在 `.env` 里配置 `DB_BACKUP_STORE_*`（任何 S3 兼容的对象存储），每天 04:10 自动备份到那里。`DB_BACKUP_STORE_SECRET_ID`、`DB_BACKUP_STORE_SECRET_KEY`、`DB_BACKUP_STORE_BUCKET`、`DB_BACKUP_STORE_REGION` 四项都要填；不填 `DB_BACKUP_STORE_DOMAIN` 时按腾讯云 COS 拼地址（`<桶名>.cos.<地域>.myqcloud.com`），用其他 S3 兼容存储时，把这个存储桶的访问域名（含桶名，例如 AWS S3 的 `<桶名>.s3.<地域>.amazonaws.com`）填进 `DB_BACKUP_STORE_DOMAIN`。
@@ -211,6 +283,8 @@ docker compose logs -f --tail 100 api worker web
 
 后台的“运行”页能看到每个定时任务最近的结果，“信源”页能看到每个信源的抓取状况。
 
+运行页每行左侧的「查看 / 核对」可打开完整详情。失败回执、未知回执、投递和任务记录可填写备注并「标记核对完成」，保存核对人、时间和备注；未知回执与投递完成核对后不再计入待核对红点。此操作不把失败改成成功，也不调用模型或重新发送。需要恢复处理时另选「核对并放行重试」或投递处理操作；新一轮失败需要重新核对。
+
 ### 管理员会话与配置变更
 
 会话绑定登录方式、登录时的管理员凭据或飞书身份。修改管理员密码、飞书管理员名单或会话密钥后，应重启所有 API 进程，使它们加载相同的新配置；只编辑配置文件不代表正在运行的进程已生效，混用旧代码或旧配置的进程不能提供统一撤权。
@@ -227,7 +301,7 @@ docker compose logs -f --tail 100 api worker web
 
 ## 不用 Docker
 
-需要 Node.js 24.11 以上和 PostgreSQL 16 或 17，系统用 Linux 或 macOS；Windows 上请在 WSL2 里运行，或者用上面的 Docker 方式。
+需要 Node.js 24.22.1 以上的 24.x 版本和 PostgreSQL 16 或 17，系统用 Linux 或 macOS；Windows 上请在 WSL2 里运行，或者用上面的 Docker 方式。
 
 ```bash
 npm ci
@@ -256,6 +330,18 @@ cd apps/web && NODE_ENV=production node --env-file=../../.env server.ts   # 网�
 
 三个进程都要带 `NODE_ENV=production`。api 和 worker 不带它就按开发环境运行：启动时不检查生产密钥和管理员密码，`DEV_AUTH_ROLE` 免登录也会生效。
 
-三个进程要一直运行，生产环境用 systemd 或 pm2 守护（守护配置里同样设 `NODE_ENV=production`）。停止 worker 时至少给它 210 秒（systemd 的 `TimeoutStopSec`、pm2 的 `kill_timeout`），让进行中的付费调用收尾；被提前杀掉的调用结果不明，要等至少半小时自动放行后才会重试。
+三个进程要一直运行，生产环境用 systemd 或 pm2 守护（守护配置里同样设 `NODE_ENV=production`）。停止 worker 时给它 459 秒（systemd 的 `TimeoutStopSec=459`、pm2 的 `kill_timeout=459000`），覆盖当前队列的 195 秒排空和数据库清理；systemd 还需设 `KillMode=mixed`，只先通知主进程停止接任务，让正在备份的 `pg_dump`、`tar` 自然完成。被提前杀掉的调用结果不明，要等至少半小时自动放行后才会重试。
 
 开发时用带热更新的方式：`npm run dev:api`、`npm run dev:worker`、`npm run dev:web`。开发时想免登录进后台，在 `.env` 里设 `DEV_AUTH_ROLE=admin`（生产环境会拒绝启动）。
+
+### 浏览器测试
+
+前端测试使用本地假 API 与 Chromium、WebKit，需要先构建网页并安装浏览器及系统依赖：
+
+```bash
+npm run build -w @aihot/web
+npx playwright install --with-deps chromium webkit
+node --test apps/web/tests/*.test.ts
+```
+
+Linux 上的 WebKit/GStreamer 播放测试视频时会在 `/var/tmp` 创建 `WebKit-Media-*` 缓冲文件。测试环境须允许写入这个目录；若执行沙箱将它挂载为只读，视频请求即使返回 HTTP 200，播放进度也可能一直为 0。浏览器媒体日志会出现 `Could not create temp file` 和 `Read-only file system`。在允许写入该目录的测试环境运行浏览器测试；相关排查结果见 [机器人定制补齐记录](robotics-completion.md#webkit-视频测试排查2026-10-10)。

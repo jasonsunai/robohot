@@ -1,3 +1,4 @@
+import { useLocale } from "../lib/use-locale";
 import { useEffect, useState } from "react";
 import { IntentLink } from "../components/ui/IntentLink";
 import { useLoaderData, useNavigate, useSearchParams } from "react-router";
@@ -11,6 +12,7 @@ import { IconArrowUpRight, IconChevronRight, IconCode, IconPlug, IconRss } from 
 import { Kicker } from "../components/ui/Kicker";
 import { AsideCard, ReadingLayout } from "../components/ui/Page";
 import { AGENT_PARTS, GUIDE_CLIENTS, TAG } from "../features/agent/module-parts";
+import { EnglishAgentPanel } from "../features/agent/EnglishAgentPanel";
 import { ApiPanel, McpPanel, mcpToolCount, RssPanel } from "../features/agent/panels";
 import type { AgentTrack } from "../modules";
 import { PhoneBar } from "../components/shell/PhoneBar";
@@ -87,6 +89,7 @@ export function meta({ location }: Route.MetaArgs) {
 }
 
 export default function AgentPage() {
+  const { text: ui, english, path: localPath } = useLocale();
   const { healthy, base, now } = useLoaderData<typeof loader>();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -112,25 +115,30 @@ export default function AgentPage() {
 
   const select = (key: string) => {
     if (key === tab) return;
-    navigate(hrefOf(key), { replace: true, preventScrollReset: true });
+    navigate(localPath(hrefOf(key)), { replace: true, preventScrollReset: true });
   };
   const open = (id: string) => {
-    navigate(anchorHref(id), { replace: true, preventScrollReset: true });
+    navigate(localPath(anchorHref(id)), { replace: true, preventScrollReset: true });
     setTarget(id);
   };
-  const track = TRACKS.find((t) => t.key === tab);
+  const tracks = english ? TRACKS.map(track => ({ ...track,
+    pitch: track.key === "mcp" ? `Connect ${mcpToolCount()} read-only tools` : track.key === "rss" ? "Subscribe in a feed reader" : "Read data with anonymous GET requests",
+    fit: track.key === "mcp" ? "Claude Desktop, Cursor and remote MCP clients" : track.key === "rss" ? "Reeder, Folo, Inoreader, n8n" : "Scripts, bots, apps and dashboards",
+  })) : TRACKS;
+  const resources = english ? [["llms.txt", "/en/llms.txt", "English discovery and entry points"], ["Agent guide", "/api/v1/agent?lang=en", "English usage guide"], ["OpenAPI 3.1", "/openapi-v1.json", `REST API definition · ${V}`], ["Selected snapshot", "/api/v1/selected/snapshot?lang=en", "Current English selected set"], ["RSS", "/en/feed.xml", "English featured updates"], ["MCP", "/api/mcp", "Remote read-only endpoint"]] : RESOURCES;
+  const track = tracks.find((t) => t.key === tab);
 
   const chip = "inline-flex h-7 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 text-[12px] text-ink-3";
   const aside = (
     <>
-      <AsideCard title="接入方式" className="hidden lg:block">
-        <nav aria-label="接入方式" className="-mx-2 -mb-1 space-y-0.5">
-          {TRACKS.map((t) => {
+      <AsideCard title={ui("接入方式", "Connections")} className="hidden lg:block">
+        <nav aria-label={ui("接入方式", "Connections")} className="-mx-2 -mb-1 space-y-0.5">
+          {tracks.map((t) => {
             const on = t.key === tab;
             return (
               <a
                 key={t.key}
-                href={hrefOf(t.key)}
+                href={localPath(hrefOf(t.key))}
                 onClick={(e) => {
                   e.preventDefault();
                   select(t.key);
@@ -147,9 +155,9 @@ export default function AgentPage() {
           })}
         </nav>
       </AsideCard>
-      <AsideCard title="接入资源">
-        <nav aria-label="接入资源" className="-mx-2 -mb-1">
-          {RESOURCES.map(([l, h, note]) => (
+      <AsideCard title={ui("接入资源", "Resources")}>
+        <nav aria-label={ui("接入资源", "Resources")} className="-mx-2 -mb-1">
+          {resources.map(([l, h, note]) => (
             <a key={h} href={h} target={h.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" className="group flex items-start gap-2 rounded-control px-2 py-2 transition-colors hover:bg-bg-sunk">
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] text-ink-2 group-hover:text-ink">{l}</span>
@@ -160,10 +168,10 @@ export default function AgentPage() {
           ))}
         </nav>
       </AsideCard>
-      <AsideCard title="没接上？">
-        <p className="text-[13px] leading-[1.75] text-ink-3">把平台、版本和报错写在反馈页，别发 token 或本地文件。</p>
-        <IntentLink viewTransition to="/feedback" className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline">
-          去反馈 <IconChevronRight size={14} />
+      <AsideCard title={ui("没接上？", "Need help connecting?")}>
+        <p className="text-[13px] leading-[1.75] text-ink-3">{ui("把平台、版本和报错写在反馈页，别发 token 或本地文件。", "Send the platform, version and error through feedback. Keep tokens and local files private.")}</p>
+        <IntentLink viewTransition to={localPath("/feedback")} className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline">
+          {ui("去反馈", "Send feedback")} <IconChevronRight size={14} />
         </IntentLink>
       </AsideCard>
     </>
@@ -171,31 +179,31 @@ export default function AgentPage() {
 
   return (
     <>
-    <PhoneBar back={{ to: "/more", label: "我的" }} title="Agent 接入" />
+    <PhoneBar back={{ to: localPath("/more"), label: ui("我的", "My") }} title={ui("Agent 接入", "Agent access")} />
     <ReadingLayout aside={aside}>
       <header className="lg:pt-5">
-        <Kicker>AGENT 接入</Kicker>
-        <h1 data-page-title="" className="mt-4 text-[28px] font-semibold leading-[1.3] text-ink sm:text-[32px]">{`把 ${SITE.name} 接进你的 Agent`}</h1>
-        <p className="mt-3 max-w-[40em] text-[15px] leading-[1.8] text-ink-3">{`${TRACKS.map((t) => t.short).join("、")} ${WAYS}种方式读的是同一份数据：精选、热点、日报、周报和月报，按你用的工具选一种就行。全部匿名只读，不用注册，也不用 API Key。`}</p>
+        <Kicker>{ui("AGENT 接入", "AGENT ACCESS")}</Kicker>
+        <h1 data-page-title="" className="mt-4 text-[28px] font-semibold leading-[1.3] text-ink sm:text-[32px]">{english ? `Connect ${SITE.name} to your Agent` : `把 ${SITE.name} 接进你的 Agent`}</h1>
+        <p className="mt-3 max-w-[40em] text-[15px] leading-[1.8] text-ink-3">{english ? "Read featured reporting, trending events, and daily, weekly and monthly editions through MCP, RSS or REST API. All interfaces are anonymous and read-only, with no account or API key required." : `${tracks.map((t) => t.short).join("、")} ${WAYS}种方式读的是同一份数据：精选、热点、日报、周报和月报，按你用的工具选一种就行。全部匿名只读，不用注册，也不用 API Key。`}</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span className={`${chip} ${healthy ? "text-ok" : "text-hot"}`}>
             <span className={`size-1.5 rounded-full ${healthy ? "bg-ok" : "bg-hot"}`} aria-hidden="true" />
-            {healthy ? "服务正常" : "服务异常"}
+            {healthy ? ui("服务正常", "Service online") : ui("服务异常", "Service unavailable")}
           </span>
-          <span className={chip}>版本 <span className="mono text-ink-2">{V}</span></span>
-          <span className={chip}>匿名只读 · 无需 Key</span>
+          <span className={chip}>{ui("版本", "Version")} <span className="mono text-ink-2">{V}</span></span>
+          <span className={chip}>{ui("匿名只读 · 无需 Key", "Anonymous read-only · No key required")}</span>
         </div>
       </header>
 
       {BANNERS.map((Banner, i) => <Banner key={i} base={base} tag={tag} now={now} href={anchorHref} open={open} />)}
 
-      <div role="tablist" aria-label="接入方式" className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-3 2xl:grid-cols-4">
-        {TRACKS.map((t) => {
+      <div role="tablist" aria-label={ui("接入方式", "Connections")} className="mt-8 grid grid-cols-2 gap-2.5 sm:gap-3 2xl:grid-cols-4">
+        {tracks.map((t) => {
           const on = t.key === tab;
           return (
             <a
               key={t.key}
-              href={hrefOf(t.key)}
+              href={localPath(hrefOf(t.key))}
               role="tab"
               id={`agent-tab-${t.key}`}
               aria-selected={on}
@@ -222,7 +230,7 @@ export default function AgentPage() {
       {TAG && <TAG.Note />}
 
       <section id="agent-panel" role="tabpanel" aria-labelledby={`agent-tab-${tab}`} className="mt-9">
-        {track && <track.Panel key={track.key} base={base} tag={tag} now={now} />}
+        {track && (english ? <EnglishAgentPanel track={track.key} base={base} /> : <track.Panel key={track.key} base={base} tag={tag} now={now} />)}
         {BLOCKS.filter((b) => b.track === tab).map((b) => <b.Block key={b.anchor} base={base} tag={tag} now={now} />)}
       </section>
     </ReadingLayout>

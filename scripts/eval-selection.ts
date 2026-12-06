@@ -15,16 +15,16 @@ import { closeDb } from "@aihot/backend/db";
 import {
   SELECTION_PROMPT_VERSION,
   buildScoreInput,
-  normalizeAnalysis,
   runSelectionPrefilter,
   runSelectionScores,
   tierThreshold,
   type AnalysisRun,
   type AnalyzeInputArticle,
 } from "@aihot/backend/editorial/analyze";
+import { normalizeSelectionEvaluation, evaluateSelection, EVALUATOR_VERSION } from "@aihot/backend/evaluation/execute";
 import { importSelectBenchRun } from "@aihot/backend/admin/selectbench";
-import { evalModels, pmap, positiveInt, safeReportNamePart, usageFor } from "./eval-tools.ts";
-import { selectionMetrics, selectionThresholdMetrics } from "./eval-selection-core.ts";
+import { evalModels, pmap, positiveInt, safeReportNamePart, usageFor } from "@aihot/backend/evaluation/tools";
+import { selectionMetrics, selectionThresholdMetrics } from "@aihot/backend/evaluation/selection-metrics";
 
 // Without options: the site's gold set (site.ts DEPLOYMENT.selectionGold), else the whole of .data/gold.jsonl
 // (up to 200 cases), swept over a wide range of thresholds.
@@ -101,47 +101,39 @@ for (const model of models) {
     const input = toInput(r);
     const receiptIds: number[] = [];
     try {
-      const prefilter = await runSelectionPrefilter(input, {}, (id) => receiptIds.push(id));
-      if (prefilter.label === "BLOCK") {
-        const run: AnalysisRun = { prefilter, scores: null, writing: null, structure: null };
-        return { r, out: normalizeAnalysis(run), receiptIds, error: null as string | null };
-      }
-
-      const threshold = tierThreshold(input.source.tier);
-      if (threshold === null) {
-        const run: AnalysisRun = { prefilter, scores: null, writing: null, structure: null };
-        return { r, out: normalizeAnalysis(run), receiptIds, error: null as string | null };
-      }
-
-      const key = buildScoreInput(input);
-      let request = scoreRequests.get(key);
-      if (!request) {
-        const sharedReceiptIds: number[] = [];
-        request = runSelectionScores(input, { scoreModel: model }, (id) => sharedReceiptIds.push(id)).then(
-          (scores) => ({ scores, receiptIds: sharedReceiptIds, error: null }),
-          (error: unknown) => ({ scores: null, receiptIds: sharedReceiptIds, error: String(error).slice(0, 200) }),
-        );
-        scoreRequests.set(key, request);
-      }
-      const shared = await request;
-      receiptIds.push(...shared.receiptIds);
-      if (shared.error) return { r, out: null, receiptIds, error: shared.error };
-
-      // Model output is independent of source tier; the decision threshold is not.
-      const scores = shared.scores ? { ...shared.scores, threshold } : null;
-      const run: AnalysisRun = { prefilter, scores, writing: null, structure: null };
-      return { r, out: normalizeAnalysis(run), receiptIds, error: null as string | null };
+      const evaluated = await evaluateSelection(input, "selection", { scoreModel: model }, (id) => receiptIds.push(id), {
+        prefilter: runSelectionPrefilter,
+        scores: async (a, opts) => {
+          const key = buildScoreInput(a);
+          let request = scoreRequests.get(key);
+          if (!request) {
+            const sharedReceiptIds: number[] = [];
+            request = runSelectionScores(a, opts, (id) => sharedReceiptIds.push(id)).then(
+              (scores) => ({ scores, receiptIds: sharedReceiptIds, error: null }),
+              (error: unknown) => ({ scores: null, receiptIds: sharedReceiptIds, error: String(error).slice(0, 200) }),
+            );
+            scoreRequests.set(key, request);
+          }
+          const shared = await request;
+          receiptIds.push(...shared.receiptIds);
+          if (shared.error) throw new Error(shared.error);
+          const threshold = tierThreshold(a.source.tier)!;
+          return shared.scores ? { ...shared.scores, threshold } : null;
+        },
+      });
+      const out = normalizeSelectionEvaluation({ prefilter: evaluated.prefilter!, scores: evaluated.scores }, input);
+      return { r, out, receiptIds, error: evaluated.error ?? null };
     } catch (error) {
       return { r, out: null, receiptIds, error: String(error).slice(0, 200) };
     }
   });
   const metrics = selectionMetrics(results.map((x) => ({
     gold: x.r.gold.decision,
-    decision: x.out ? (x.out.selected ? "select" : "reject") : null,
+    decision: x.out?.decision ?? null,
   })));
   const mistakes: Array<Record<string, unknown>> = [];
   for (const x of results) {
-    if (!x.out || x.r.gold.decision === "either") continue;
+    if (!x.out || !x.out.decision || x.r.gold.decision === "either") continue;
     const pred = x.out.selected ? "select" : "reject";
     const gold = x.r.gold.decision;
     if (pred === "select" && gold === "reject") mistakes.push({ kind: "FP", title: x.r.material.title, score: x.out.score, reason: x.out.reasonZh, stratum: x.r.samplingContext?.samplingStratum ?? null });
@@ -158,7 +150,7 @@ for (const model of models) {
   // Threshold sweep keeps valid-output metrics, while coverage and completeAcc charge decisive failures.
   const thresholdCases = results.map((x) => ({
     gold: x.r.gold.decision,
-    available: x.out !== null,
+    available: x.out?.decision != null,
     relevance: x.out?.relevance ?? null,
     score: x.out?.score ?? null,
   }));
@@ -174,7 +166,7 @@ for (const model of models) {
     title: x.r.material.title,
     stratum: x.r.samplingContext?.samplingStratum ?? null,
     gold: x.r.gold.decision,
-    decision: x.out ? (x.out.selected ? "select" : "reject") : null,
+    decision: x.out?.decision ?? null,
     score: x.out?.score ?? null,
     relevance: x.out?.relevance ?? null,
     category: x.out?.category ?? null,
@@ -188,7 +180,7 @@ const outDir = path.join(REPO_ROOT, ".data/eval");
 mkdirSync(outDir, { recursive: true });
 const splitName = safeReportNamePart(values.split!);
 const file = path.join(outDir, `selection-${splitName}-${sample.length}-${Date.now()}.json`);
-const meta = { split: values.split, n: sample.length, seed: Number(values.seed), promptVersion: SELECTION_PROMPT_VERSION, createdAt: new Date().toISOString() };
+const meta = { evaluatorVersion: EVALUATOR_VERSION, split: values.split, n: sample.length, seed: Number(values.seed), promptVersion: SELECTION_PROMPT_VERSION, createdAt: new Date().toISOString() };
 writeFileSync(file, JSON.stringify({ meta, models: report }, null, 2));
 console.log(`report: ${file}`);
 if (!values["no-import"]) {

@@ -10,20 +10,26 @@ import { registerSourceJobs } from "@aihot/backend/jobs/sources";
 import { registerEventJobs } from "@aihot/backend/jobs/events";
 import { registerNotifyJobs } from "@aihot/backend/jobs/notify";
 import { registerPublicationJobs } from "@aihot/backend/jobs/publication";
+import { registerStoryTranslationJobs } from "@aihot/backend/jobs/story-translation";
+import { registerTranslationJobs } from "@aihot/backend/jobs/translation";
 import { registerSchedules } from "./schedules.ts";
 import { ensureContentTargets } from "@aihot/backend/notify/deliver";
 import { startHeartbeat } from "@aihot/backend/operations/heartbeat";
+import { closeInterruptedRuns } from "@aihot/backend/jobs/runs";
 
 installModules(SERVER_MODULES);
 assertProductionSecrets([["auth", "IMG_PROXY_SIGN_SECRET"]]);
 
 await ensureContentTargets();
+await closeInterruptedRuns();
 const boss = await getBoss();
 await registerContentJobs(boss);
 if (process.env.COLLECT_ENABLED === "true") await registerSourceJobs(boss);
 await registerEventJobs(boss);
 await registerNotifyJobs(boss);
 await registerPublicationJobs(boss);
+await registerTranslationJobs(boss);
+await registerStoryTranslationJobs(boss);
 await workModuleQueues(boss);
 await registerSchedules(boss);
 const heartbeat = startHeartbeat("worker");

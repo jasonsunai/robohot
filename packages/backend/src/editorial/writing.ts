@@ -6,9 +6,14 @@ import { stripTagMarkup } from "../lib/text.ts";
 import { onlyXArticleLink } from "../sources/x.ts";
 import type { AnalyzeInputArticle } from "./input.ts";
 import { promptText } from "./prompts.ts";
+import { CATEGORY_TAGS, ENTITY_TAGS, TOPIC_TAGS } from "./vocabulary.ts";
 
 export const PREFILTER_SYSTEM = promptText("prefilter");
-export const UNDERSTAND_SYSTEM = promptText("understand");
+export const UNDERSTAND_SYSTEM = promptText("understand", {
+  categoryTags: CATEGORY_TAGS.join("、"),
+  topicTags: TOPIC_TAGS.join("、"),
+  entityTags: ENTITY_TAGS.join("、"),
+});
 
 /** A body longer than this is cut (whole bodies are sent; a few run past the context). */
 export const MAX_BODY_CHARS = 60_000;

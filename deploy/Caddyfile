@@ -1,6 +1,10 @@
-# HTTPS in front of the site: Caddy gets and renews the certificate for SITE_DOMAIN and compresses
-# responses. Point the domain's DNS at this server first.
+# HTTPS for the main domain with the installed TrustAsia certificate.
 {$SITE_DOMAIN} {
+	tls /etc/caddy/certs/robohot.news_bundle.crt /etc/caddy/certs/robohot.news.key
 	encode zstd gzip
 	reverse_proxy web:3000
+}
+
+www.robohot.news {
+    redir https://robohot.news{uri} permanent
 }

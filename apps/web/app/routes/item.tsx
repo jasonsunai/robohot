@@ -1,9 +1,10 @@
+import { useLocale } from "../lib/use-locale";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Await, isRouteErrorResponse, Link, useAsyncError, useLoaderData, useNavigate, useRevalidator, type ClientLoaderFunctionArgs } from "react-router";
 import type { Route } from "./+types/item";
-import type { FeedItemSummary, SiteItemDetail } from "@aihot/contracts/site";
+import type { FeedItemSummary, ItemAvailability, SiteItemDetail } from "@aihot/contracts/site";
 import { ITEM_COPY, SITE } from "@aihot/site";
-import { cachedPage, loadOr404 } from "../lib/api.server";
+import { apiOptional, loadOr404, uncachedPage } from "../lib/api.server";
 import { pageReuse } from "../lib/page-reuse";
 import { articleLd, breadcrumbLd, pageMeta, siteUrl, titled } from "../lib/seo";
 import { fullDateTime, relativeTime } from "../lib/format";
@@ -32,11 +33,16 @@ export { pageHeaders as headers } from "../lib/api.server";
 const PosterSheet = lazy(() => import("../features/item/PosterSheet"));
 
 export async function loader({ params, request }: Route.LoaderArgs) {
-  const item = await loadOr404<SiteItemDetail>(`/api/site/items/${encodeURIComponent(params.id)}`, { signal: request.signal });
-  return cachedPage(600, { item });
+  const item = await loadOr404<SiteItemDetail>(`/api/site/items/${encodeURIComponent(params.id)}${new URL(request.url).searchParams.get("body") === "translation" ? "?body=translation" : ""}`, { signal: request.signal });
+  if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return uncachedPage({ item, englishReady: false });
+  const availability = await apiOptional<Record<string, ItemAvailability>>(
+    `/api/site/items/availability?ids=${encodeURIComponent(params.id)}&lang=en`, request.signal)
+    .catch((error: unknown) => { if (request.signal.aborted) throw error; return null; });
+  const englishReady = availability?.[params.id]?.status === "public" && item.indexable;
+  return uncachedPage({ item, englishReady });
 }
 
-type Preview = { item: null; preview: FeedItemSummary; detail: Promise<{ item: SiteItemDetail }> };
+type Preview = { item: null; preview: FeedItemSummary; detail: Promise<{ item: SiteItemDetail; englishReady: boolean }> };
 
 /**
  * Phones: an article tapped in a list opens at once with what the card showed (title, summary, reason),
@@ -63,6 +69,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
     image: `/og/items/${item.id}.png`,
     type: "article",
     noindex: !item.indexable,
+    alternates: "englishReady" in loaderData && loaderData.englishReady
+      ? { zh: `/items/${item.id}`, en: `/en/items/${item.id}` } : undefined,
     jsonLd: [
       articleLd({ path: `/items/${item.id}`, headline: item.title, description: item.summary, publishedAt: item.publishedAt, basedOn: item.links.original }),
       breadcrumbLd([
@@ -120,8 +128,8 @@ function hostOf(url: string): string {
   }
 }
 
-async function shareOrCopy(item: Pick<SiteItemDetail, "id" | "title">): Promise<"shared" | "copied" | null> {
-  const url = `${siteUrl()}/items/${item.id}`;
+async function shareOrCopy(item: Pick<SiteItemDetail, "id" | "title">, locale: "en" | "zh-CN" = "zh-CN"): Promise<"shared" | "copied" | null> {
+  const url = `${siteUrl()}${locale === "en" ? "/en" : ""}/items/${item.id}`;
   try {
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
       await navigator.share({ title: item.title, url });
@@ -155,7 +163,7 @@ function Toast({ text }: { text: string | null }) {
 }
 
 export default function ItemPage() {
-  const data = useLoaderData<typeof clientLoader>() as { item: SiteItemDetail } | Preview;
+  const data = useLoaderData<typeof clientLoader>() as { item: SiteItemDetail; englishReady?: boolean } | Preview;
   if (data.item) return <ItemView key={`${data.item.id}:${data.item.bodyLanguage}`} item={data.item} />;
   return (
     <Suspense fallback={<ItemPreview preview={data.preview} />}>
@@ -168,19 +176,20 @@ export default function ItemPage() {
 
 /** Phones, while the article loads: what the card showed, in the article's own places. */
 function ItemPreview({ preview }: { preview: FeedItemSummary }) {
+  const { text: ui, locale, english, path: localPath } = useLocale();
   const [toast, setToast] = useToast();
   const isX = preview.channel === "x" && !!preview.x;
   // Without a reliable date from the original, the card's time is when it was collected, and says so.
   const shownAt = preview.publishedAt ?? preview.timelineAt;
   return (
     <div className="mx-auto max-w-[var(--page-max-reading)] pb-8">
-      <PhoneBar back={{ to: preview.selected ? "/" : "/all", label: preview.selected ? "精选" : "全部" }} title={isX ? preview.x!.authorName : preview.title} />
+      <PhoneBar back={{ to: preview.selected ? "/" : "/all", label: preview.selected ? ui("精选", "Featured") : ui("全部", "All") }} title={isX ? preview.x!.authorName : preview.title} />
       <article className="pb-6 pt-3" aria-busy="true">
         <div className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-ink-3">
           <span className="font-semibold text-ink-2">{isX ? preview.x!.authorName : preview.source.name}</span>
           {isX && <span>· @{preview.x!.handle} · X</span>}
           <span>·</span>
-          {!preview.publishedAt && <span>收录于</span>}
+          {!preview.publishedAt && <span>{ui("收录于", "Collected")}</span>}
           <time dateTime={shownAt} className="mono">{fullDateTime(shownAt)}</time>
           {preview.selected && <span className="ml-1">{preview.sameEvent ? <SameEventBadge /> : <SelectedBadge />}</span>}
           {shownScore(preview.score) !== null && (
@@ -192,13 +201,13 @@ function ItemPreview({ preview }: { preview: FeedItemSummary }) {
         {!isX && <h1 data-page-title="" className="text-[26px] font-bold leading-[1.38] tracking-[-0.01em] text-ink">{preview.title}</h1>}
         {preview.summary && (
           <section className={isX ? "mt-4" : "mt-7"}>
-            <div className="mb-2 text-[12px] font-semibold text-accent">{isX && preview.summary.replace(/\s+/g, " ").trim() === preview.title ? "原文" : "AI 导读"}</div>
+            <div className="mb-2 text-[12px] font-semibold text-accent">{isX && preview.summary.replace(/\s+/g, " ").trim() === preview.title ? ui("原文", "Original") : ui("AI 导读", "AI summary")}</div>
             <p className="text-[18px] leading-[1.7] text-ink">{preview.summary}</p>
           </section>
         )}
         {preview.reason && (
           <section className="mt-6 border-t border-line pt-4">
-            <div className="mb-1 text-[12px] font-semibold text-ink-3">{ITEM_COPY.reasonLabel}</div>
+            <div className="mb-1 text-[12px] font-semibold text-ink-3">{ui(ITEM_COPY.reasonLabel, "Why it matters")}</div>
             <p className="text-[15px] leading-[1.75] text-ink-2">{preview.reason}</p>
           </section>
         )}
@@ -210,9 +219,9 @@ function ItemPreview({ preview }: { preview: FeedItemSummary }) {
       </article>
       <ReaderToolbar
         item={preview}
-        originalLabel={isX ? "原推" : "原文"}
+        originalLabel={isX ? ui("原推", "Post") : ui("原文", "Original")}
         onShare={async () => {
-          if ((await shareOrCopy(preview)) === "copied") setToast("链接已复制");
+          if ((await shareOrCopy(preview)) === "copied") setToast(ui("链接已复制", "Link copied"));
         }}
       />
       <Toast text={toast} />
@@ -222,18 +231,19 @@ function ItemPreview({ preview }: { preview: FeedItemSummary }) {
 
 /** The article could not load after the tap: gone (withdrawn, merged away), or the service is busy. */
 function ItemGone() {
+  const { text: ui, locale, english, path: localPath } = useLocale();
   const error = useAsyncError();
   const revalidator = useRevalidator();
   const gone = isRouteErrorResponse(error) && error.status === 404;
   return (
     <div className="mx-auto max-w-sm pb-8">
-      <PhoneBar back={{ to: "/", label: "精选" }} />
+      <PhoneBar back={{ to: "/", label: ui("精选", "Featured") }} />
       <div className="py-24 text-center">
-        <div className="text-[20px] font-bold text-ink">{gone ? "这里没有内容" : "暂时无法加载"}</div>
-        <p className="mt-2 text-[13.5px] leading-relaxed text-ink-3">{gone ? "这篇内容不存在，或已不再公开。" : "服务暂时繁忙，请稍后再试。"}</p>
+        <div className="text-[20px] font-bold text-ink">{gone ? ui("这里没有内容", "Content unavailable") : ui("暂时无法加载", "Could not load")}</div>
+        <p className="mt-2 text-[13.5px] leading-relaxed text-ink-3">{gone ? ui("这篇内容不存在，或已不再公开。", "This article is unavailable or no longer public.") : ui("服务暂时繁忙，请稍后再试。", "The service is busy. Please try again shortly.")}</p>
         {!gone && (
           <button type="button" onClick={() => void revalidator.revalidate()} className="mt-6 h-11 rounded-full border border-line-strong bg-surface px-5 text-[14px] font-medium text-ink-2 active:bg-bg-sunk">
-            重试
+            {ui("重试", "Retry")}
           </button>
         )}
       </div>
@@ -241,10 +251,14 @@ function ItemGone() {
   );
 }
 
-function ItemView({ item }: { item: SiteItemDetail }) {
+export function ItemView({ item }: { item: SiteItemDetail }) {
+  const { text: ui, locale, english, path: localPath } = useLocale();
   const navigate = useNavigate();
   const hasTranslation = item.hasTranslation;
   const lang = item.bodyLanguage;
+  const version = item.bodyVersion ?? (lang === "original" || item.body?.zhKind === "original" ? "original" : "translation");
+  const translationStatus = item.bodyTranslation?.status ?? (hasTranslation ? "ready" : "pending");
+  const showBodyVersions = item.selected && (item.bodyVersion !== undefined || !!item.body);
   const [posterRequested, setPosterRequested] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -257,62 +271,62 @@ function ItemView({ item }: { item: SiteItemDetail }) {
     setPosterOpen(true);
   };
   const share = async () => {
-    const r = await shareOrCopy(item);
-    if (r === "copied") setToast("链接已复制");
+    const r = await shareOrCopy(item, locale);
+    if (r === "copied") setToast(ui("链接已复制", "Link copied"));
   };
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(`${siteUrl()}/items/${item.id}`);
-      setToast("链接已复制");
+      await navigator.clipboard.writeText(`${siteUrl()}${localPath(`/items/${item.id}`)}`);
+      setToast(ui("链接已复制", "Link copied"));
     } catch {
       // clipboard unavailable
     }
   };
   const copyMarkdown = async () => {
     try {
-      const res = await fetch(`/items/${item.id}/markdown`);
+      const res = await fetch(localPath(`/items/${item.id}/markdown`));
       if (!res.ok) throw new Error(String(res.status));
       await navigator.clipboard.writeText(await res.text());
-      setToast("Markdown 已复制");
+      setToast(ui("Markdown 已复制", "Markdown copied"));
     } catch {
-      setToast("复制失败，请在浏览器中打开后导出");
+      setToast(ui("复制失败，请在浏览器中打开后导出", "Could not copy. Open in a browser to download."));
     }
   };
 
   const bodyHtml = lang === "zh" ? (item.body?.zh ?? item.body?.original) : (item.body?.original ?? item.body?.zh);
-  const bodyLabel = !item.body ? null : lang === "zh" && item.body.zhKind === "translation" ? "正文 · AI 翻译" : lang === "original" && hasTranslation ? "正文 · 原文" : "正文";
+  const bodyLabel = version === "translation" ? ui("正文 · AI 翻译", "Full text · AI translation") : ui("正文 · 原文", "Full text · Original");
   const isX = item.channel === "x" && !!item.x;
   // Without a reliable date from the original, the time shown is when it was collected, labelled as such.
   const shownAt = item.publishedAt ?? item.discoveredAt;
-  const timeLabel = item.publishedAt ? "发布时间" : "收录时间";
+  const timeLabel = item.publishedAt ? ui("发布时间", "Published") : ui("收录时间", "Collected");
   const summaryOnly = item.readingMode === "summary-only";
   const showOutline = item.outline.length >= 3;
-  const originalLabel = isX ? "在 X 查看原推" : "打开原文";
+  const originalLabel = isX ? ui("在 X 查看原推", "View post on X") : ui("打开原文", "View at source");
 
   const related = item.relatedStories.filter((s) => s.publicId !== item.story?.publicId);
 
   const back = () => {
     if (window.history.state?.idx > 0) navigate(-1);
-    else navigate(item.selected ? "/" : "/all");
+    else navigate(localPath(item.selected ? "/" : "/all"));
   };
   const backButton = (
     <button type="button" onClick={back} className="-ml-1.5 inline-flex h-8 items-center gap-1.5 rounded-full px-1.5 text-[13px] text-ink-3 transition-colors hover:text-ink">
-      <IconArrowLeft size={16} /> 返回
+      <IconArrowLeft size={16} /> {ui("返回", "Back")}
     </button>
   );
   const moreMenu = (
-    <Menu label="更多操作" trigger={<IconMenu size={17} />}>
+    <Menu label={ui("更多操作", "More actions")} trigger={<IconMenu size={17} />}>
       {(close) => (
         <>
-          <MenuItem icon={<IconShare size={15} />} onSelect={() => { close(); void share(); }}>分享链接</MenuItem>
-          <MenuItem icon={<IconImage size={15} />} onSelect={() => { close(); openPoster(); }}>生成分享海报</MenuItem>
-          <MenuItem icon={<IconCopy size={15} />} onSelect={() => { close(); void copyLink(); }}>复制链接</MenuItem>
+          <MenuItem icon={<IconShare size={15} />} onSelect={() => { close(); void share(); }}>{ui("分享链接", "Share link")}</MenuItem>
+          <MenuItem icon={<IconImage size={15} />} onSelect={() => { close(); openPoster(); }}>{ui("生成分享海报", "Create share image")}</MenuItem>
+          <MenuItem icon={<IconCopy size={15} />} onSelect={() => { close(); void copyLink(); }}>{ui("复制链接", "Copy link")}</MenuItem>
           {item.markdownAvailable &&
             (inWeChat() ? (
-              <MenuItem icon={<IconDownload size={15} />} onSelect={() => { close(); void copyMarkdown(); }}>复制 Markdown</MenuItem>
+              <MenuItem icon={<IconDownload size={15} />} onSelect={() => { close(); void copyMarkdown(); }}>{ui("复制 Markdown", "Copy Markdown")}</MenuItem>
             ) : (
-              <MenuItem icon={<IconDownload size={15} />} href={`/items/${item.id}/markdown`} download onSelect={close}>
-                导出 Markdown
+              <MenuItem icon={<IconDownload size={15} />} href={localPath(`/items/${item.id}/markdown`)} download onSelect={close}>
+                {ui("导出 Markdown", "Download Markdown")}
               </MenuItem>
             ))}
         </>
@@ -321,12 +335,12 @@ function ItemView({ item }: { item: SiteItemDetail }) {
   );
   // Phones: the same actions as a sheet from the bar (分享 and 原文 are on the toolbar).
   const phoneActions: ActionRow[] = [
-    { key: "poster", label: "生成分享海报", icon: <IconImage size={20} />, onSelect: openPoster },
-    { key: "copy", label: "复制链接", icon: <IconCopy size={20} />, onSelect: () => void copyLink() },
+    { key: "poster", label: ui("生成分享海报", "Create share image"), icon: <IconImage size={20} />, onSelect: openPoster },
+    { key: "copy", label: ui("复制链接", "Copy link"), icon: <IconCopy size={20} />, onSelect: () => void copyLink() },
     ...(item.markdownAvailable
       ? [inWeChat()
-        ? { key: "markdown", label: "复制 Markdown", icon: <IconDownload size={20} />, onSelect: () => void copyMarkdown() }
-        : { key: "markdown", label: "导出 Markdown", icon: <IconDownload size={20} />, href: `/items/${item.id}/markdown`, download: true }]
+        ? { key: "markdown", label: ui("复制 Markdown", "Copy Markdown"), icon: <IconDownload size={20} />, onSelect: () => void copyMarkdown() }
+        : { key: "markdown", label: ui("导出 Markdown", "Download Markdown"), icon: <IconDownload size={20} />, href: localPath(`/items/${item.id}/markdown`), download: true }]
       : []),
   ];
   // Desktop actions head the right rail, one row as tall as 返回 at the head of the left one.
@@ -354,7 +368,7 @@ function ItemView({ item }: { item: SiteItemDetail }) {
   // Rails: the piece's facts on the left (wide screens), the editor's notes on the right, the outline
   // under the facts (or under the notes when only the right rail shows).
   const facts = (
-    <RailSection title="来源">
+    <RailSection title={ui("来源", "Source")}>
       <div className="text-[14px] font-semibold leading-snug text-ink">{isX ? item.x!.authorName : item.source.name}</div>
       <div className="mt-1 text-[12.5px] leading-relaxed text-ink-3">
         {isX ? `@${item.x!.handle} · X` : item.author ?? hostOf(item.links.original)}
@@ -364,13 +378,13 @@ function ItemView({ item }: { item: SiteItemDetail }) {
         {fullDateTime(shownAt)}
       </time>
       <div className="mt-0.5 text-[12px] text-ink-4" suppressHydrationWarning>
-        {relativeTime(shownAt)}
+        {relativeTime(shownAt, Date.now(), locale)}
       </div>
     </RailSection>
   );
   const outline = showOutline && (
-    <RailSection title="本文目录">
-      <nav aria-label="本文目录">
+    <RailSection title={ui("本文目录", "Contents")}>
+      <nav aria-label={ui("本文目录", "Contents")}>
         <ol className="-ml-px space-y-0.5 border-l border-line">
           {item.outline.map((o) => (
             <li key={o.id}>
@@ -386,18 +400,18 @@ function ItemView({ item }: { item: SiteItemDetail }) {
   const notes = (
     <>
       {item.reason && !summaryOnly ? (
-        <RailSection title={ITEM_COPY.reasonLabel}>
+        <RailSection title={ui(ITEM_COPY.reasonLabel, "Why it matters")}>
           {verdict && <div className="mb-3">{verdict}</div>}
           <p className="text-[13.5px] leading-[1.8] text-ink-2">{item.reason}</p>
         </RailSection>
       ) : (
-        verdict && <RailSection title={shownScore(item.score) !== null ? "AI 评分" : undefined}>{verdict}</RailSection>
+        verdict && <RailSection title={shownScore(item.score) !== null ? ui("AI 评分", "AI score") : undefined}>{verdict}</RailSection>
       )}
       {item.topics.length > 0 && (
-        <RailSection title="主题">
+        <RailSection title={ui("主题", "Topics")}>
           <div className="flex flex-wrap gap-1.5">
             {item.topics.map((t) => (
-              <Link viewTransition key={t.slug} to={`/topics/${t.slug}`} className="chip">
+              <Link viewTransition key={t.slug} to={localPath(`/topics/${t.slug}`)} className="chip">
                 {t.name}
               </Link>
             ))}
@@ -405,10 +419,10 @@ function ItemView({ item }: { item: SiteItemDetail }) {
         </RailSection>
       )}
       {item.tags.length > 0 && (
-        <RailSection title="标签">
+        <RailSection title={ui("标签", "Tags")}>
           <div className="flex flex-wrap gap-1.5">
             {item.tags.slice(0, 8).map((t) => (
-              <Link key={t} to={`/all?tag=${encodeURIComponent(t)}`} className="chip">
+              <Link key={t} to={localPath(`/all?tag=${encodeURIComponent(t)}`)} className="chip">
                 #{t}
               </Link>
             ))}
@@ -424,10 +438,10 @@ function ItemView({ item }: { item: SiteItemDetail }) {
 
       {/* Phones: back to where the reader came from, the title once it has scrolled away, more actions. */}
       <PhoneBar
-        back={{ to: item.selected ? "/" : "/all", label: item.selected ? "精选" : "全部" }}
+        back={{ to: localPath(item.selected ? "/" : "/all"), label: item.selected ? ui("精选", "Featured") : ui("全部", "All") }}
         title={isX ? item.x!.authorName : item.title}
         actions={
-          <BarButton label="更多操作" onClick={() => setActionsOpen(true)}>
+          <BarButton label={ui("更多操作", "More actions")} onClick={() => setActionsOpen(true)}>
             <IconMore size={22} />
           </BarButton>
         }
@@ -455,12 +469,13 @@ function ItemView({ item }: { item: SiteItemDetail }) {
         <article className="pb-6 pt-3 lg:pt-2 2xl:pt-1">
           <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-ink-3 2xl:hidden ${isX ? "" : "mb-3"}`}>
             <span className="font-semibold text-ink-2">{isX ? item.x!.authorName : item.source.name}</span>
-            {isX && <span>· @{item.x!.handle} · X</span>}
+            {isX && <span>· @{item.x!.handle} · {english ? "X post" : "X"}</span>}
+            {english && item.channel === "x" && !item.x && <span>· X post</span>}
             {item.author && !isX && <span>· {item.author}</span>}
             <span>·</span>
-            {!item.publishedAt && <span>收录于</span>}
+            {!item.publishedAt && <span>{ui("收录于", "Collected")}</span>}
             <time dateTime={shownAt} className="mono">{fullDateTime(shownAt)}</time>
-            <span suppressHydrationWarning>· {relativeTime(shownAt)}</span>
+            <span suppressHydrationWarning>· {relativeTime(shownAt, Date.now(), locale)}</span>
             {item.selected && (
               <span className="ml-1 lg:hidden">
                 {item.sameEvent ? <SameEventBadge /> : <SelectedBadge />}
@@ -477,22 +492,31 @@ function ItemView({ item }: { item: SiteItemDetail }) {
 
           {item.summary && (!isX || item.summary.replace(/\s+/g, " ").trim() !== item.title) && (
             <section className={isX ? "mt-4" : "mt-7 xl:mt-8"}>
-              <div className="mb-2 text-[12px] font-semibold text-accent">{summaryOnly ? "摘要" : "AI 导读"}</div>
+              <div className="mb-2 text-[12px] font-semibold text-accent">{summaryOnly ? ui("摘要", "Summary") : ui("AI 导读", "AI summary")}</div>
               <p className="text-[18px] leading-[1.7] text-ink xl:text-[20px] xl:leading-[1.7]">{item.summary}</p>
             </section>
           )}
 
+          <p className="mt-4 text-[13px] leading-relaxed text-ink-4">
+            {ui("来源：", "Source: ")}
+            <a href={item.links.original} target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2">
+              {isX ? item.x!.authorName : item.source.name}
+              <span aria-hidden="true" className="ml-1 inline-block align-[-2px]"><IconExternal size={12} /></span>
+            </a>
+            <span> · {hostOf(item.links.original)}</span>
+          </p>
+
           {item.reason && !summaryOnly && (
             <section className="mt-6 border-t border-line pt-4 lg:hidden">
-              <div className="mb-1 text-[12px] font-semibold text-ink-3">{ITEM_COPY.reasonLabel}</div>
+              <div className="mb-1 text-[12px] font-semibold text-ink-3">{ui(ITEM_COPY.reasonLabel, "Why it matters")}</div>
               <p className="text-[15px] leading-[1.75] text-ink-2">{item.reason}</p>
             </section>
           )}
 
           {item.sameEvent && (
             <p className="mt-5 text-[13px] leading-relaxed text-ink-4">
-              同一新闻，精选展示
-              <Link viewTransition to={`/items/${item.sameEvent.id}`} className="text-ink-3 transition-colors hover:text-accent">
+              {ui("同一新闻，精选展示", "Same event, featured report: ")}
+              <Link viewTransition to={localPath(`/items/${item.sameEvent.id}`)} className="text-ink-3 transition-colors hover:text-accent">
                 《{item.sameEvent.title}》
               </Link>
             </p>
@@ -505,52 +529,42 @@ function ItemView({ item }: { item: SiteItemDetail }) {
             </div>
           )}
 
-          {summaryOnly && <p className="mt-7 rounded-control bg-bg-sunk px-4 py-3 text-[13.5px] leading-relaxed text-ink-3">应来源方要求，这里只提供摘要与原文入口。完整内容请阅读原文。</p>}
+          {summaryOnly && <p className="mt-7 rounded-control bg-bg-sunk px-4 py-3 text-[13.5px] leading-relaxed text-ink-3">{ui("这里提供摘要与原文入口。完整内容请阅读原文。", "This page provides a summary and source link only. Read the full article at the source.")}</p>}
 
-          {item.body && bodyHtml && (
+          {english && lang === "original" && <p className="mt-6 rounded-control bg-bg-sunk px-4 py-3 text-[13px] text-ink-3">Source original · Original text in the source language.</p>}
+          {showBodyVersions && (
             <section className="mt-9 border-t border-line pt-4 xl:mt-10">
               <div className="mb-6 flex items-center justify-between gap-3">
-                <span className="text-[12px] text-ink-4">{bodyLabel}</span>
-                {hasTranslation && (
-                  <PillTabs
-                    size="xs"
-                    layoutId="item-body-lang"
-                    label="正文语言"
-                    active={lang}
-                    items={[
-                      { key: "zh", label: "中文", prefetch: "intent", replace: true, to: `/items/${item.id}` },
-                      { key: "original", label: "原文", prefetch: "intent", replace: true, to: `/items/${item.id}/original` },
-                    ]}
-                  />
-                )}
+                <span className="text-[12px] text-ink-4">{bodyLabel ?? ui("正文", "Full text")}</span>
+                <PillTabs size="xs" layoutId="item-body-version" label={ui("正文版本", "Text version")} active={version}
+                  items={[
+                    { key: "original", label: ui("原文", "Original"), prefetch: "intent", replace: true, to: localPath(`/items/${item.id}/original`) },
+                    { key: "translation", label: ui("译文", "Translation"), prefetch: "intent", replace: true, to: localPath(`/items/${item.id}?body=translation`) },
+                  ]} />
               </div>
-              {hasTranslation && lang === "zh" && !item.body.complete && (
-                <p className="mb-5 rounded-control bg-bg-sunk px-3 py-2 text-[13px] text-ink-3">译文尚不完整，完整内容请切换到原文。</p>
+              {version === "translation" && translationStatus !== "ready" && (
+                <p role="status" className="mb-5 rounded-control bg-bg-sunk px-3 py-2 text-[13px] text-ink-3">
+                  {translationStatus === "failed" ? ui("译文暂未完成，请先阅读原文。", "Translation could not be completed. Please read the original.")
+                    : translationStatus === "partial" ? ui("译文正在分段完成，请先阅读原文。", "Translation is partially complete. Please read the original.")
+                    : ui("译文正在准备中，请先阅读原文。", "Translation is being prepared. Please read the original.")}
+                </p>
               )}
-              <ArticleBody html={bodyHtml} />
+              {bodyHtml && <ArticleBody html={bodyHtml} />}
             </section>
           )}
 
           {isX && item.x!.media.length > 0 && <MediaGallery media={item.x!.media} postUrl={item.links.original} />}
-          {isX && item.x!.quoted?.text && <QuotedPost quoted={item.x!.quoted} original={lang === "original"} />}
-
-          <p className="mt-8 text-[13px] text-ink-4">
-            来源：
-            <a href={item.links.original} target="_blank" rel="noopener noreferrer" className="text-ink-3 hover:text-accent">
-              {isX ? item.x!.authorName : item.source.name}
-            </a>
-            <span> · {hostOf(item.links.original)}</span>
-          </p>
+          {isX && item.x!.quoted?.text && <QuotedPost quoted={item.x!.quoted} original={version === "original"} />}
 
           {(item.topics.length > 0 || item.tags.length > 0) && (
             <div className="mt-4 flex flex-wrap gap-1.5 lg:hidden">
               {item.topics.map((t) => (
-                <Link viewTransition key={t.slug} to={`/topics/${t.slug}`} className="chip">
+                <Link viewTransition key={t.slug} to={localPath(`/topics/${t.slug}`)} className="chip">
                   {t.name}
                 </Link>
               ))}
               {item.tags.slice(0, 6).map((t) => (
-                <Link key={t} to={`/all?tag=${encodeURIComponent(t)}`} className="chip">
+                <Link key={t} to={localPath(`/all?tag=${encodeURIComponent(t)}`)} className="chip">
                   #{t}
                 </Link>
               ))}
@@ -561,11 +575,11 @@ function ItemView({ item }: { item: SiteItemDetail }) {
 
           {related.length > 0 && (
             <section className="mt-8">
-              <h2 className="mb-2 text-[14px] font-semibold text-ink">相关事件</h2>
+              <h2 className="mb-2 text-[14px] font-semibold text-ink">{ui("相关事件", "Related events")}</h2>
               <ul className="divide-y divide-line-soft">
                 {related.map((s) => (
                   <li key={s.publicId}>
-                    <Link viewTransition to={`/story/${s.publicId}`} className="block py-2.5 text-[14px] text-ink-2 hover:text-accent">
+                    <Link viewTransition to={localPath(`/story/${s.publicId}`)} className="block py-2.5 text-[14px] text-ink-2 hover:text-accent">
                       {s.title}
                     </Link>
                   </li>
@@ -579,7 +593,7 @@ function ItemView({ item }: { item: SiteItemDetail }) {
       <ReaderToolbar
         item={item}
         originalUrl={item.links.original}
-        originalLabel={isX ? "原推" : "原文"}
+        originalLabel={isX ? ui("原推", "Post") : ui("原文", "Original")}
         onOutline={showOutline ? () => setOutlineOpen(true) : undefined}
         onShare={() => void share()}
       />

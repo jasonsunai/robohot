@@ -36,6 +36,13 @@ export interface StoryRef {
   title: string;
 }
 
+export interface StoryArchive {
+  page: number;
+  pageCount: number;
+  total: number;
+  stories: Array<{ publicId: string; title: string; at: string | null }>;
+}
+
 /** What every site answer about an article carries; a card and a page each add the X post in their own form. */
 export interface ItemSummary {
   id: string;
@@ -86,6 +93,8 @@ export interface TimelineCard {
 export interface HotStripEntry {
   rank: number;
   title: string;
+  /** The event keeps its place while its English detail is not yet publishable. */
+  translationPending?: boolean;
   heat: number;
   trend: "up" | "down" | "flat" | "new" | "unknown";
   storyPublicId: string | null;
@@ -118,6 +127,28 @@ export interface PoolResponse {
   freshness: string;
 }
 
+export interface EnglishPoolQuery extends TimelineFilters {
+  q: string | null;
+  tab: "time" | "relevance";
+  page: number;
+}
+
+export interface EnglishPoolItem {
+  id: string;
+  title: string;
+  summary: string | null;
+  reason: string | null;
+  source: { name: string };
+  publishedAt: string | null;
+  timelineAt: string;
+  selected: boolean;
+}
+
+export interface EnglishPoolResponse extends PoolResponse {
+  filters: EnglishPoolQuery;
+  hasMore: boolean;
+}
+
 export interface OutlineEntry {
   id: string;
   text: string;
@@ -128,7 +159,14 @@ export interface OutlineEntry {
  * An article page (/api/site/items/:id) in one language: Chinese (the article itself or its translation)
  * unless …/original asks for the original. Only the body shown is sent, with its outline.
  */
+export interface BodyTranslation {
+  language: "zh" | "en";
+  status: "ready" | "partial" | "pending" | "failed";
+}
+
 export interface SiteItemDetail extends ItemSummary {
+  bodyVersion?: "original" | "translation";
+  bodyTranslation?: BodyTranslation;
   /** The post with all its media; its text is the body. */
   x: Omit<XPostView, "text" | "translation"> | null;
   /** Selected, but its fact's seat is held by this report: marked 同新闻, without a reason of its own. */
@@ -145,7 +183,32 @@ export interface SiteItemDetail extends ItemSummary {
   markdownAvailable: boolean;
   group: GroupInfo | null;
   hasTranslation: boolean;
-  bodyLanguage: "zh" | "original";
+  bodyLanguage: "zh" | "en" | "original";
+}
+
+/** Current English editorial copy; body readiness and explicit reading choice are independent. */
+export interface EnglishItemDetail {
+  bodyVersion?: "original" | "translation";
+  bodyTranslation?: BodyTranslation;
+  display?: Pick<SiteItemDetail, "timelineAt" | "category" | "tags" | "score" | "author" | "outline" | "group" | "sameEvent">;
+  id: string;
+  channel: "news" | "x";
+  title: string;
+  summary: string | null;
+  reason: string | null;
+  source: SourceRef;
+  links: { original: string };
+  publishedAt: string | null;
+  discoveredAt: string;
+  selected: boolean;
+  readingMode: "full" | "summary-only";
+  body: { html: string | null; kind: "original" | "translation" | null; complete?: boolean } | null;
+  bodyLanguage: "en" | "zh" | "original" | null;
+  indexable: boolean;
+  x: Omit<XPostView, "text" | "translation"> | null;
+  story: StoryRef | null;
+  relatedStories: StoryRef[];
+  topics: TopicLink[];
 }
 
 /** A fact's public reports under the list's filters: what "另有 N 家信源报道" opens. */
@@ -257,6 +320,33 @@ export interface StoryDetail {
   related: Array<StoryRef & { relation: "storyline" | "related" }>;
   /** The topics its reports belong to, most reports first. */
   topics: TopicLink[];
+}
+
+export interface EnglishStoryDetail {
+  display?: Pick<StoryDetail, "whyHot" | "latestReport" | "digestUpdatedAt">;
+  publicId: string;
+  title: string;
+  summary: string | null;
+  digest: string | null;
+  status: "active" | "watching" | "settled";
+  reportCount: number;
+  sourceCount: number;
+  firstReportAt: string;
+  latestAt: string;
+  latest: string;
+  reports: Array<{
+    id: string;
+    title: string;
+    summary: string | null;
+    source: SourceRef & { firstParty: boolean };
+    publishedAt: string;
+    selected: boolean;
+  }>;
+  developments: Array<{ factId: string; title: string; firstReportAt: string; reportCount: number; representative?: StoryReportView }>;
+  heat: HeatPoint[];
+  officialReports: StoryReportView[];
+  topics: TopicLink[];
+  related: Array<StoryRef & { relation: "storyline" | "related" }>;
 }
 
 // Reports (daily / weekly / monthly)
@@ -397,6 +487,8 @@ export interface StoryFollowupsResponse { items: StoryFollowup[]; more: boolean 
 export interface ItemAvailability {
   status: "public" | "summary-only" | "unavailable";
   sourceName?: string;
+  title?: string;
+  summary?: string | null;
 }
 
 /** An issue in the archive and the calendar, numbered in its whole series; closed daily months omit their titles. */

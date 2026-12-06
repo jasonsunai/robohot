@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS calibration_cases (dataset_id uuid NOT NULL REFERENCES calibration_datasets(id) ON DELETE CASCADE, case_id text NOT NULL, data jsonb NOT NULL, PRIMARY KEY (dataset_id, case_id));

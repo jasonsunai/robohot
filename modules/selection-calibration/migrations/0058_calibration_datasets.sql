@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS calibration_datasets (id uuid PRIMARY KEY, name text NOT NULL, kind text NOT NULL CHECK (kind IN ('prefilter','selection','relation_pair')), description text NOT NULL, created_by text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());

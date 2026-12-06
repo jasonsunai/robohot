@@ -1,0 +1,1 @@
+ALTER TABLE sources ADD CONSTRAINT sources_interval_minutes_company_week_check CHECK (interval_minutes BETWEEN 1 AND CASE WHEN kind = 'mp_account' AND config->>'publisherRole' = 'company' THEN 10080 ELSE 4320 END) NOT VALID;

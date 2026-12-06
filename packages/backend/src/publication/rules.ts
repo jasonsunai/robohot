@@ -1,4 +1,5 @@
 // Publication rules. Each rule is defined once here and used by every exit.
+import { POLICY } from "@aihot/site";
 
 export interface SourceFacts {
   id: string;
@@ -44,8 +45,8 @@ export function isSelectable(eligible: boolean, judgedSelected: boolean | null, 
  * Site full text: the source licence allows showing it and we have confirmed body text.
  * WeChat and paywalled content never get it just because it was fetchable (source flag false).
  */
-export function bodyModeOf(source: SourceFacts, bodyStatus: string, hasBody: boolean): "full" | "summary" {
-  return source.site_fulltext && bodyStatus === "ok" && hasBody ? "full" : "summary";
+export function bodyModeOf(source: SourceFacts, bodyStatus: string, hasBody: boolean, selected: boolean): "full" | "summary" {
+  return source.site_fulltext && bodyStatus === "ok" && hasBody && (!POLICY.selectedFulltextOnly || selected) ? "full" : "summary";
 }
 
 /** Full-RSS redistribution whitelist: only sources that explicitly allow it. */

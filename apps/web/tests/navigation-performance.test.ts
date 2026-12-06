@@ -17,7 +17,7 @@ import type { FeedItemSummary, SiteItemDetail, ReportDetail } from "@aihot/contr
 import { startWebServer, type WebServer } from "./web-server.ts";
 
 const at = '2026-10-04T08:00:00.000Z';
-const item: FeedItemSummary = {id:'navigation-fixture',title:'性能检查文章',summary:'固定摘要',reason:'固定推荐理由',source:{name:'Fixture'},publishedAt:at,timelineAt:at,category:'ai-models',tags:[],score:80,selected:true,channel:'news',x:null};
+const item: FeedItemSummary = {id:'navigation-fixture',title:'性能检查文章',summary:'固定摘要',reason:'固定推荐理由',source:{name:'Fixture'},publishedAt:at,timelineAt:at,category:'robo-models',tags:[],score:80,selected:true,channel:'news',x:null};
 const detail: SiteItemDetail = {...item,x:null,originalTitle:'Fixture article',links:{original:'https://example.org/article'},discoveredAt:at,story:null,readingMode:'full',author:null,body:{zh:'<p>固定正文</p>',original:null,zhKind:'translation',complete:true},outline:[],relatedStories:[],topics:[],indexable:true,markdownAvailable:true,group:null,hasTranslation:true,bodyLanguage:'zh'};
 const codeSource='import json\n\nwith open("data.json") as file:\n    data = json.load(file)\n\nfor record in data:\n    print(record["title"])\n';
 const readerBody=Array.from({length:30},(_,i)=>`<p>阅读段落 ${i}：先阅读文章，再查看后面的代码和图片。正文保持可读，图片和代码在需要时增强。</p>`).join('')
@@ -42,8 +42,8 @@ const api=createServer((req,res)=>{
   hits.push(req.url!);
   if(p===failing){res.statusCode=503;return res.end(JSON.stringify({code:'unavailable'}));}
   if(p==='/api/health')return res.end('{}');
-  if(p==='/api/site/search/suggestions')return res.end(JSON.stringify({topics:[{slug:'openai',name:'OpenAI',group:'company'}],hot:[{rank:1,title:'建议版本 '+suggestionsVersion,to:'/story/fixture'}]}));
-  if(p==='/api/site/topics')return res.end(JSON.stringify({groups:[],topics:[{slug:'openai',name:'OpenAI',group:'company',definition:'Fixture',brand:null,total:0,recent:0,indexable:false,latest:null}]}));
+  if(p==='/api/site/search/suggestions')return res.end(JSON.stringify({topics:[{slug:'unitree-robotics',name:'Unitree Robotics',group:'company'}],hot:[{rank:1,title:'建议版本 '+suggestionsVersion,to:'/story/fixture'}]}));
+  if(p==='/api/site/topics')return res.end(JSON.stringify({groups:[],topics:[{slug:'unitree-robotics',name:'Unitree Robotics',group:'company',definition:'Fixture',brand:null,total:0,recent:0,indexable:false,latest:null}]}));
   if(p==='/api/site/hot')return res.end(JSON.stringify({computedAt:at,windowHours:48,entries:[{rank:1,story:{publicId:'fixture',title:'建议版本 '+suggestionsVersion},heat:10,trend:'flat',trendPct:0,badges:[],participantCount:0,sourceCount:0,sourceNames:[],participants:[],spark:[],summary:null,latest:null,cover:null}]}));
   if(p==='/api/site/timeline'){
     res.setHeader('X-Accel-Expires','@'+(Math.floor(Date.now()/1000)+ttl));
@@ -99,14 +99,14 @@ test('SSR list and visited query variants return offline without another read',a
     await context.setOffline(false);
     await page.getByRole('button',{name:/^筛选/}).click();
     await page.getByRole('link',{name:'模型',exact:true}).click();
-    await expect(page.getByRole('link',{name:'分类 ai-models',exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:'分类 robo-models',exact:true})).toBeVisible();
     await page.getByRole('button',{name:/^筛选/}).click();
     await page.getByRole('link',{name:'产品',exact:true}).click();
-    await expect(page.getByRole('link',{name:'分类 ai-products',exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:'分类 robo-products',exact:true})).toBeVisible();
     await context.setOffline(true);
     await page.goBack();
-    await expect(page.getByRole('link',{name:'分类 ai-models',exact:true})).toBeVisible({timeout:1500});
-    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',origin+'/?category=ai-models');
+    await expect(page.getByRole('link',{name:'分类 robo-models',exact:true})).toBeVisible({timeout:1500});
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',origin+'/?category=robo-models');
   }finally{await context.close();}
 });
 
@@ -123,7 +123,7 @@ test('hover still fetches article data, touches that move do not, and failed pre
     await link.hover();await response;
     assert.equal(hits.slice(start).filter(x=>x.startsWith('/api/site/items/')).length,1);
     await link.click();await expect(page.getByText('固定正文',{exact:true})).toBeVisible();
-    assert.equal(hits.slice(start).filter(x=>x.startsWith('/api/site/items/')).length,1,'navigation reuses its intent-prefetched response');
+    assert.equal(hits.slice(start).filter(x=>x.startsWith('/api/site/items/')).length,2,'navigation rechecks the article after prefetch');
     const fresh=await chrome.newContext();const freshPage=await fresh.newPage();
     try{
       await freshPage.goto(origin+'/');failing='/api/site/items/navigation-fixture';
@@ -160,16 +160,16 @@ test('intent on a selected link preserves visited data and the next revisit star
   try{
     await page.goto(origin+'/');
     await page.getByRole('link',{name:'模型',exact:true}).click();
-    await expect(page.getByRole('link',{name:'分类 ai-models',exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:'分类 robo-models',exact:true})).toBeVisible();
     await page.getByRole('link',{name:'模型',exact:true}).focus();
     await page.waitForTimeout(150);
     await page.getByRole('link',{name:'产品',exact:true}).click();
-    await expect(page.getByRole('link',{name:'分类 ai-products',exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:'分类 robo-products',exact:true})).toBeVisible();
     await page.getByRole('link',{name:'产品',exact:true}).focus();
     await page.waitForTimeout(150);
     const before=requests.length;
     await page.getByRole('link',{name:'模型',exact:true}).click();
-    await expect(page.getByRole('link',{name:'分类 ai-models',exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:'分类 robo-models',exact:true})).toBeVisible();
     assert.deepEqual(requests.slice(before),[],'neither prefetch nor navigation may evict and reload a still-valid visited page');
   }finally{await context.close();}
 });
@@ -276,7 +276,7 @@ test('reader enhancements wait for visible code and update only the picture that
     const tiny=page.locator('.prose img[alt="小图标"]');await tiny.scrollIntoViewIfNeeded();
     await expect(tiny).not.toHaveAttribute('role','button');
     await expect(page.locator('.prose a img')).not.toHaveAttribute('role','button');
-    await page.getByRole('navigation',{name:'正文语言'}).getByRole('link',{name:'原文',exact:true}).click();
+    await page.getByRole('navigation',{name:'正文版本'}).getByRole('link',{name:'原文',exact:true}).click();
     await expect(page.getByText('Original reader text',{exact:true})).toBeVisible();
     assert.equal(await page.locator('.code-block-copy').count(),0);
   }finally{await context.close();}
@@ -302,4 +302,30 @@ test('deep reading returns to its anchor, including folded dates',async()=>{
     await expect.poll(()=>page.locator(`[data-card-key="${before.key}"]`).evaluate((e,top)=>Math.abs(e.getBoundingClientRect().top-top),before.top)).toBeLessThan(2);
     await expect(page.getByRole('button',{name:'展开10月4日',exact:true})).toBeVisible();
   }finally{await context.close();}
+});
+
+test('desktop action menus support keyboard navigation and restore trigger focus', async () => {
+  for (const browser of [chrome, safari]) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(origin + '/items/navigation-fixture');
+      const trigger = page.getByRole('button', { name: '更多操作', exact: true }).filter({ visible: true });
+      await trigger.focus();
+      await page.keyboard.press('ArrowDown');
+      const menu = page.getByRole('menu', { name: '更多操作' });
+      await expect(menu.getByRole('menuitem').first()).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(menu.getByRole('menuitem').last()).toBeFocused();
+      await page.keyboard.press('Home');
+      await expect(menu.getByRole('menuitem').first()).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+      await expect(menu).toHaveCount(0);
+      await trigger.click();
+      await expect(menu).toBeVisible();
+      await trigger.click();
+      await expect(menu).toHaveCount(0);
+    } finally { await context.close(); }
+  }
 });

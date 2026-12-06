@@ -20,6 +20,9 @@ import { SearchBusyError } from "@aihot/backend/publication/pool";
 import { resolveStory, v1HotTopics, v1Story } from "@aihot/backend/publication/stories";
 import { dailyWithNotes, isPeriodKey, v1Period } from "@aihot/backend/publication/reports";
 import { requestNotice, serverModules, type McpNotice } from "@aihot/backend/modules";
+import { englishHot, englishHotAnswer, englishItems, englishLatestAnswer, englishReportAnswer, englishStoryAnswer } from "@aihot/backend/publication/agent-en";
+import { loadEnglishStoryDetail } from "@aihot/backend/publication/story-detail-en";
+import { listEnglishReports, loadEnglishReportDetail, type ReportKind } from "@aihot/backend/publication/reports";
 
 /** What each tool is for, in the order the instructions name them; the modules' come last. */
 const USES = [
@@ -62,44 +65,58 @@ function safe<A>(tool: string, run: (args: A) => Promise<ReturnType<typeof ok> |
     try {
       return await run(args);
     } catch (error) {
-      if (error instanceof SearchBusyError) return fail("busy", "搜索繁忙，请稍后再试。");
+      const english = (args as { lang?: unknown } | null)?.lang === "en";
+      if (error instanceof SearchBusyError) return fail("busy", english ? "Search is busy; please try again later." : "搜索繁忙，请稍后再试。");
       const log = requestLog.getStore();
       if (log) log.error({ err: error, tool }, "mcp tool failed");
       else console.error(JSON.stringify({ level: "error", msg: "mcp tool failed", tool, err: logError(error) }));
-      return fail("internal_error", `${SITE.name} 暂时无法完成这个请求，请稍后再试。`);
+      return fail("internal_error", english ? `${SITE.name} cannot complete this request right now. Please try again later.` : `${SITE.name} 暂时无法完成这个请求，请稍后再试。`);
     }
   };
 }
 
 const category = z.enum(PUBLIC_API_CATEGORY_KEYS).optional().describe(`Optional category: ${PUBLIC_API_CATEGORY_KEYS.join(", ")}.`);
+const language = z.enum(["zh-CN", "en"]).default("zh-CN").describe("Answer language. English content requires the English site to be open and ready.");
+const englishOpen = () => process.env.ENGLISH_PUBLIC_ENABLED === "true";
+async function englishIssue(kind: ReportKind, key: string | null) {
+  const issueKey = key ?? (await listEnglishReports(kind))[0]?.key;
+  return issueKey ? loadEnglishReportDetail(kind, issueKey) : null;
+}
 
 // Tool inputs are built once; each request's server instance registers the same schemas.
 const LATEST_INPUT = z.strictObject({
+  lang: language,
   window: z.enum(["24h", "7d"]).default("24h").describe("Time window. Use 24h for a current briefing and 7d for a weekly view."),
   mode: z.enum(["selected", "all"]).default("selected").describe("selected returns editorial picks; all returns every public item."),
   category,
   limit: z.number().int().min(1).max(30).default(10).describe("Maximum number of results, from 1 to 30."),
 });
 const SEARCH_INPUT = z.strictObject({
+  lang: language,
   q: z.string().min(2).max(200).describe("Search query, 2 to 200 characters."),
   window: z.enum(["24h", "7d"]).default("7d").describe("Search window. Defaults to the latest 7 days."),
   category,
   limit: z.number().int().min(1).max(30).default(10).describe("Maximum number of results, from 1 to 30."),
 });
 const HOT_INPUT = z.strictObject({
+  lang: language,
   limit: z.number().int().min(1).max(10).default(10).describe("Maximum number of current topics, from 1 to 10."),
 });
 const STORY_INPUT = z.strictObject({
+  lang: language,
   public_id: z.string().min(1).max(128).describe(`Opaque story public ID. Obtain it from the final path segment of ${T.hot} links.story; never guess it.`),
   report_limit: z.number().int().min(1).max(50).default(20).describe("Maximum number of timeline reports, from 1 to 50."),
 });
 const DAILY_INPUT = z.strictObject({
+  lang: language,
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Optional real calendar date in YYYY-MM-DD. Omit for the latest daily report."),
 });
 const WEEKLY_INPUT = z.strictObject({
+  lang: language,
   week: z.string().regex(/^\d{4}-W\d{2}$/).optional().describe("Optional real ISO week such as 2026-W39. Omit for the latest weekly report."),
 });
 const MONTHLY_INPUT = z.strictObject({
+  lang: language,
   month: z.string().regex(/^\d{4}-\d{2}$/).optional().describe("Optional real month in YYYY-MM such as 2026-09. Omit for the latest monthly report."),
 });
 
@@ -135,6 +152,12 @@ function registerTools(server: McpServer, say: typeof ok) {
       annotations: ANNOTATIONS,
     },
     safe(T.latest, async (args) => {
+      if (args.lang === "en") {
+        if (!englishOpen()) return fail("not_found", "English content is not available yet.");
+        const query = { mode: args.mode, window: args.window, category: args.category ?? null, limit: args.limit };
+        const result = await englishItems(query);
+        return say(englishLatestAnswer(result, query), { schemaVersion: 1, language: "en", query, items: result.items, hasMore: result.hasMore });
+      }
       const query = { mode: args.mode, window: args.window, by: "timeline", category: args.category ?? null, q: null, limit: args.limit, cursor: null } as const;
       const res = await recent(`items:${JSON.stringify(query)}`, () => v1Items(query));
       return say(latestAnswer(res, { window: args.window, mode: args.mode, category: args.category ?? null, limit: args.limit }), { schemaVersion: 1, query: res.query, items: res.items });
@@ -150,7 +173,15 @@ function registerTools(server: McpServer, say: typeof ok) {
     },
     safe(T.search, async (args) => {
       const q = args.q.trim();
-      if ([...q].length < 2) return fail("invalid_request", "搜索词需要 2 到 200 个字符。");
+      if ([...q].length < 2) return fail("invalid_request", args.lang === "en" ? "Search query must contain 2 to 200 characters." : "搜索词需要 2 到 200 个字符。");
+      if (args.lang === "en") {
+        if (!englishOpen()) return fail("not_found", "English content is not available yet.");
+        const query = { mode: "selected" as const, window: args.window, category: args.category ?? null, limit: args.limit, q };
+        let result = await englishItems(query);
+        let mode: "selected" | "all" = "selected";
+        if (!result.items.length) { mode = "all"; result = await englishItems({ ...query, mode }); }
+        return say(englishLatestAnswer(result, { ...query, mode }), { schemaVersion: 1, language: "en", query: { ...query, mode }, items: result.items, hasMore: result.hasMore });
+      }
       const found = await searchItems(q, args.window, args.category ?? null, args.limit, (query) => recent(`items:${JSON.stringify(query)}`, () => v1Items(query)));
       return say(searchAnswer(found, { q, window: args.window, category: args.category ?? null }), { schemaVersion: 1, query: found.res.query, items: found.res.items });
     }),
@@ -164,6 +195,11 @@ function registerTools(server: McpServer, say: typeof ok) {
       annotations: ANNOTATIONS,
     },
     safe(T.hot, async (args) => {
+      if (args.lang === "en") {
+        if (!englishOpen()) return fail("not_found", "English content is not available yet.");
+        const items = await englishHot(args.limit);
+        return say(englishHotAnswer(items), { schemaVersion: 1, language: "en", count: items.length, items });
+      }
       const all = await recent("hot", () => v1HotTopics());
       const items = all.items.slice(0, args.limit);
       return say(hotAnswer(all, args.limit, "mcp"), { schemaVersion: 1, count: items.length, items });
@@ -178,6 +214,14 @@ function registerTools(server: McpServer, say: typeof ok) {
       annotations: ANNOTATIONS,
     },
     safe(T.story, async (args) => {
+      if (args.lang === "en") {
+        if (!englishOpen()) return fail("not_found", "English content is not available yet.");
+        let found = await resolveStory(args.public_id.trim());
+        if (found.kind === "merged") found = await resolveStory(found.target);
+        const story = found.kind === "found" ? await loadEnglishStoryDetail(found.storyId) : null;
+        if (!story) return fail("not_found", "English event is not ready.");
+        return say(englishStoryAnswer(story, args.report_limit), { schemaVersion: 1, language: "en", story: { ...story, reports: story.reports.slice(0, args.report_limit) } });
+      }
       let found = await resolveStory(args.public_id.trim());
       if (found.kind === "merged") found = await resolveStory(found.target);
       const body = found.kind === "found" ? await v1Story(found.storyId) : null;
@@ -195,7 +239,13 @@ function registerTools(server: McpServer, say: typeof ok) {
       annotations: ANNOTATIONS,
     },
     safe(T.daily, async (args) => {
-      if (args.date && !isValidDate(args.date)) return fail("invalid_request", `${args.date} 不是有效日期。`);
+      if (args.date && !isValidDate(args.date)) return fail("invalid_request", args.lang === "en" ? `${args.date} is not a valid calendar date.` : `${args.date} 不是有效日期。`);
+      if (args.lang === "en") {
+        if (!englishOpen()) return fail("not_found", "English content is not available yet.");
+        const report = await englishIssue("daily", args.date ?? null);
+        if (!report) return fail("not_found", "English daily edition is not ready.");
+        return say(englishReportAnswer(report, "daily"), { schemaVersion: 1, language: "en", report });
+      }
       const res = await recent(`daily:${args.date ?? "latest"}`, () => dailyWithNotes(args.date ?? "latest"));
       if (!res) return fail("not_found", args.date ? `没有 ${args.date} 的公开日报。` : "还没有公开日报。");
       return say(dailyAnswer(res.body.report, "mcp", res.notes), res.body);
@@ -211,9 +261,15 @@ function registerTools(server: McpServer, say: typeof ok) {
     server.registerTool(
       p.tool,
       { description: p.description, inputSchema: p.input, annotations: ANNOTATIONS },
-      safe(p.tool, async (args: { week?: string; month?: string }) => {
+      safe(p.tool, async (args: { week?: string; month?: string; lang: "zh-CN" | "en" }) => {
         const key = p.key(args);
-        if (key && !isPeriodKey(p.kind, key)) return fail("invalid_request", `${key} 不是${p.form}。`);
+        if (key && !isPeriodKey(p.kind, key)) return fail("invalid_request", args.lang === "en" ? `${key} is not a valid ${p.kind === "weekly" ? "ISO week" : "month"}.` : `${key} 不是${p.form}。`);
+        if (args.lang === "en") {
+          if (!englishOpen()) return fail("not_found", "English content is not available yet.");
+          const report = await englishIssue(p.kind, key ?? null);
+          if (!report) return fail("not_found", `English ${p.kind} edition is not ready.`);
+          return say(englishReportAnswer(report, p.kind), { schemaVersion: 1, language: "en", report });
+        }
         const body = await recent(`${p.kind}:${key ?? "latest"}`, () => v1Period(p.kind, key ?? "latest"));
         if (!body) return fail("not_found", key ? `没有 ${key} 的${p.name}；不要换一期冒充。` : `还没有发布过${p.name}。`);
         return say(periodAnswer(body.report, p.kind, "mcp"), body);

@@ -2,255 +2,1309 @@
   "groups": [
     {
       "key": "company",
-      "name": "公司与模型",
-      "blurb": "按厂商追踪模型、产品与公司动态"
+      "name": "公司与产品",
+      "blurb": "按机器人公司与研究机构追踪产品、模型、融资、应用和合作"
     },
     {
       "key": "field",
       "name": "技术方向",
-      "blurb": "按技术领域深挖：Agent、多模态、具身智能……"
+      "blurb": "按核心技术贡献浏览十个方向，覆盖人形、四足、机械臂与移动机器人；有实质贡献的方向可以交叉"
     },
     {
       "key": "genre",
       "name": "内容形态",
-      "blurb": "按内容类型浏览：论文、教程、观点、政策……"
+      "blurb": "按材料的主要信息浏览：发布、研究、评测、教程、观点、趋势、行业与政策"
     }
   ],
   "topics": [
     {
-      "slug": "openai",
-      "name": "OpenAI / ChatGPT",
+      "slug": "1x-technologies",
+      "name": "1X Technologies",
       "group": "company",
-      "entityId": "openai",
-      "definition": "OpenAI 的全部动态：GPT 系列模型、ChatGPT 与 Sora 产品、公司战略与人事的持续追踪。"
-    },
-    {
-      "slug": "anthropic",
-      "name": "Anthropic / Claude",
-      "group": "company",
-      "entityId": "anthropic",
-      "definition": "Anthropic 的全部动态：Claude 系列模型、Claude Code、安全研究路线与公司进展的持续追踪。"
-    },
-    {
-      "slug": "google",
-      "name": "Google / Gemini",
-      "group": "company",
-      "entityId": "google",
+      "entityId": "1x-technologies",
+      "definition": "1X Technologies的机器人产品、模型、研究、融资、应用与合作动态。",
       "aliases": [
-        "DeepMind"
-      ],
-      "definition": "Google 与 DeepMind 的 AI 动态：Gemini 系列、Veo 视频模型、研究成果与产品生态的持续追踪。"
+        "1X Technologies",
+        "1X"
+      ]
     },
     {
-      "slug": "deepseek",
-      "name": "DeepSeek",
+      "slug": "agibot",
+      "name": "AgiBot/智元机器人",
       "group": "company",
-      "entityId": "deepseek",
-      "definition": "DeepSeek（深度求索）的模型发布、开源权重、技术报告与 API 价格变化。"
+      "entityId": "agibot",
+      "definition": "AgiBot的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "智元",
+        "智元机器人"
+      ]
     },
     {
-      "slug": "qwen",
-      "name": "千问 Qwen",
+      "slug": "agile-robots",
+      "name": "Agile Robots/思灵机器人",
       "group": "company",
-      "entityId": "qwen",
-      "definition": "阿里千问 Qwen 系列的开源发布与迭代：从旗舰模型到端侧小模型的全谱系动态。"
+      "entityId": "agile-robots",
+      "definition": "Agile Robots的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Agile Robots",
+        "思灵机器人"
+      ]
     },
     {
-      "slug": "kimi",
-      "name": "Kimi / 月之暗面",
+      "slug": "agility-robotics",
+      "name": "Agility Robotics",
       "group": "company",
-      "entityId": "kimi",
-      "definition": "月之暗面 Kimi 系列模型与产品动态：K 系列开源模型、长上下文技术与产品演进的追踪。"
+      "entityId": "agility-robotics",
+      "definition": "Agility Robotics的机器人产品、模型、研究、融资、应用与合作动态。"
     },
     {
-      "slug": "minimax",
-      "name": "MiniMax",
+      "slug": "ai2-robotics",
+      "name": "AI² Robotics/智平方",
       "group": "company",
-      "entityId": "minimax",
-      "definition": "MiniMax 的模型与产品动态：M 系列大模型、语音与多模态能力、开源与商业化进展。"
+      "entityId": "ai2-robotics",
+      "definition": "AI² Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "AI² Robotics",
+        "智平方"
+      ]
     },
     {
-      "slug": "zhipu",
-      "name": "智谱 GLM",
+      "slug": "anybotics",
+      "name": "ANYbotics",
       "group": "company",
-      "entityId": "zhipu",
-      "definition": "智谱的 GLM 系列模型动态：旗舰开源发布、代码与推理能力迭代、商业化与生态进展的追踪。"
+      "entityId": "anybotics",
+      "definition": "ANYbotics的机器人产品、模型、研究、融资、应用与合作动态。"
     },
     {
-      "slug": "xai",
-      "name": "xAI / Grok",
+      "slug": "apptronik",
+      "name": "Apptronik",
       "group": "company",
-      "entityId": "xai",
-      "definition": "马斯克 xAI 与 Grok 系列的全部动态：模型迭代、算力扩张与 X 平台整合的持续追踪。"
+      "entityId": "apptronik",
+      "definition": "Apptronik的机器人产品、模型、研究、融资、应用与合作动态。"
     },
     {
-      "slug": "meta",
-      "name": "Meta / Llama",
+      "slug": "astribot",
+      "name": "Astribot/星尘智能",
       "group": "company",
-      "entityId": "meta",
-      "definition": "Meta 的 AI 动态：Llama 与 Muse 系列模型、超级智能实验室与 Meta AI 产品。"
+      "entityId": "astribot",
+      "definition": "Astribot的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "星尘智能"
+      ]
     },
     {
-      "slug": "microsoft",
-      "name": "Microsoft / Copilot",
+      "slug": "ati-motors",
+      "name": "Ati Motors",
       "group": "company",
-      "entityId": "microsoft",
-      "definition": "微软的 AI 布局：Copilot 全家桶、Azure AI 基础设施与 OpenAI 合作关系的持续追踪。"
+      "entityId": "ati-motors",
+      "definition": "Ati Motors的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Ati Motors"
+      ]
     },
     {
-      "slug": "nvidia",
-      "name": "NVIDIA 英伟达",
+      "slug": "atom-robotics",
+      "name": "Atom Robotic/阿童木机器人",
       "group": "company",
-      "entityId": "nvidia",
-      "definition": "英伟达的 AI 芯片与生态动态：GPU 新品、CUDA 生态、机器人平台与 AI 算力市场的风向。"
+      "entityId": "atom-robotics",
+      "definition": "Atom Robotic的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Atom Robotic",
+        "阿童木机器人"
+      ]
+    },
+    {
+      "slug": "beijing-humanoid-robot-innovation-center",
+      "name": "Beijing Humanoid Robot Innovation Center/北京人形机器人创新中心",
+      "group": "company",
+      "entityId": "beijing-humanoid-robot-innovation-center",
+      "definition": "Beijing Humanoid Robot Innovation Center的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "北京人形机器人创新中心"
+      ]
+    },
+    {
+      "slug": "berkeley-autolab",
+      "name": "Berkeley AUTOLAB",
+      "group": "company",
+      "entityId": "berkeley-autolab",
+      "definition": "Berkeley AUTOLAB的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "proxima-technology",
+      "name": "Blinx Technology/比邻星科技",
+      "group": "company",
+      "entityId": "proxima-technology",
+      "definition": "Blinx Technology的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Blinx Technology",
+        "比邻星科技"
+      ]
+    },
+    {
+      "slug": "booster-robotics",
+      "name": "Booster Robotics/加速进化",
+      "group": "company",
+      "entityId": "booster-robotics",
+      "definition": "Booster Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Booster Robotics",
+        "加速进化"
+      ]
+    },
+    {
+      "slug": "boshi",
+      "name": "Boshi/博实股份",
+      "group": "company",
+      "entityId": "boshi",
+      "definition": "Boshi的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Boshi",
+        "博实股份"
+      ]
+    },
+    {
+      "slug": "boston-dynamics",
+      "name": "Boston Dynamics",
+      "group": "company",
+      "entityId": "boston-dynamics",
+      "definition": "Boston Dynamics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "波士顿动力"
+      ]
+    },
+    {
+      "slug": "casbot",
+      "name": "CASBOT/中科慧灵",
+      "group": "company",
+      "entityId": "casbot",
+      "definition": "CASBOT的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "CASBOT",
+        "中科慧灵"
+      ]
+    },
+    {
+      "slug": "chaoneng-robot",
+      "name": "Chaoneng Robot/超能机器人",
+      "group": "company",
+      "entityId": "chaoneng-robot",
+      "definition": "Chaoneng Robot的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Chaoneng Robot",
+        "超能机器人"
+      ]
+    },
+    {
+      "slug": "clone-robotics",
+      "name": "Clone Robotics",
+      "group": "company",
+      "entityId": "clone-robotics",
+      "definition": "Clone Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Clone Robotics"
+      ]
+    },
+    {
+      "slug": "cmu-robotics-institute",
+      "name": "CMU Robotics Institute",
+      "group": "company",
+      "entityId": "cmu-robotics-institute",
+      "definition": "CMU Robotics Institute的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "CMU RI"
+      ]
+    },
+    {
+      "slug": "cyan-robotics",
+      "name": "Cyan Robotics/青心意创",
+      "group": "company",
+      "entityId": "cyan-robotics",
+      "definition": "Cyan Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Cyan Robotics",
+        "青心意创"
+      ]
+    },
+    {
+      "slug": "daka-robotics",
+      "name": "DAX Robotics/大咖机器人",
+      "group": "company",
+      "entityId": "daka-robotics",
+      "definition": "DAX Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "DAX Robotics",
+        "大咖机器人"
+      ]
+    },
+    {
+      "slug": "deep-robotics",
+      "name": "Deep Robotics/云深处科技",
+      "group": "company",
+      "entityId": "deep-robotics",
+      "definition": "Deep Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Deep Robotics",
+        "云深处科技"
+      ]
+    },
+    {
+      "slug": "crossdim-intelligence",
+      "name": "DexForce/跨维智能",
+      "group": "company",
+      "entityId": "crossdim-intelligence",
+      "definition": "DexForce的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "DexForce",
+        "跨维智能"
+      ]
+    },
+    {
+      "slug": "dexmate",
+      "name": "Dexmate",
+      "group": "company",
+      "entityId": "dexmate",
+      "definition": "Dexmate的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Dexmate"
+      ]
+    },
+    {
+      "slug": "dexterity",
+      "name": "Dexterity",
+      "group": "company",
+      "entityId": "dexterity",
+      "definition": "Dexterity的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "discover-robotics",
+      "name": "DISCOVER Robotics/求之科技",
+      "group": "company",
+      "entityId": "discover-robotics",
+      "definition": "DISCOVER Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "DISCOVER Robotics",
+        "求之科技"
+      ]
+    },
+    {
+      "slug": "dobot",
+      "name": "Dobot/越疆机器人",
+      "group": "company",
+      "entityId": "dobot",
+      "definition": "Dobot的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Dobot",
+        "越疆机器人"
+      ]
+    },
+    {
+      "slug": "donut-robotics",
+      "name": "Donut Robotics",
+      "group": "company",
+      "entityId": "donut-robotics",
+      "definition": "Donut Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Donut Robotics"
+      ]
+    },
+    {
+      "slug": "zyd-robotics",
+      "name": "Droidup/卓益得",
+      "group": "company",
+      "entityId": "zyd-robotics",
+      "definition": "Droidup的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Droidup",
+        "卓益得"
+      ]
+    },
+    {
+      "slug": "duatic",
+      "name": "Duatic",
+      "group": "company",
+      "entityId": "duatic",
+      "definition": "Duatic的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Duatic"
+      ]
+    },
+    {
+      "slug": "dyna-robotics",
+      "name": "Dyna Robotics",
+      "group": "company",
+      "entityId": "dyna-robotics",
+      "definition": "Dyna Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Dyna Robotics",
+        "达纳灵动"
+      ]
+    },
+    {
+      "slug": "elite-robots",
+      "name": "Elite Robots/艾利特机器人",
+      "group": "company",
+      "entityId": "elite-robots",
+      "definition": "Elite Robots的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Elite Robots",
+        "艾利特机器人"
+      ]
+    },
+    {
+      "slug": "enchanted-tools",
+      "name": "Enchanted Tools",
+      "group": "company",
+      "entityId": "enchanted-tools",
+      "definition": "Enchanted Tools的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Enchanted Tools"
+      ]
+    },
+    {
+      "slug": "engineai",
+      "name": "EngineAI/众擎机器人",
+      "group": "company",
+      "entityId": "engineai",
+      "definition": "EngineAI的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "众擎机器人"
+      ]
+    },
+    {
+      "slug": "engineered-arts",
+      "name": "Engineered Arts",
+      "group": "company",
+      "entityId": "engineered-arts",
+      "definition": "Engineered Arts的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Engineered Arts"
+      ]
+    },
+    {
+      "slug": "estun-coolbot",
+      "name": "Estun Coolbot/埃斯顿酷卓",
+      "group": "company",
+      "entityId": "estun-coolbot",
+      "definition": "Estun Coolbot的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Estun Coolbot",
+        "埃斯顿酷卓"
+      ]
+    },
+    {
+      "slug": "eth-zurich-robotic-systems-lab",
+      "name": "ETH Zurich Robotic Systems Lab",
+      "group": "company",
+      "entityId": "eth-zurich-robotic-systems-lab",
+      "definition": "ETH Zurich Robotic Systems Lab的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "fauna-robotics",
+      "name": "Fauna Robotics",
+      "group": "company",
+      "entityId": "fauna-robotics",
+      "definition": "Fauna Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Fauna Robotics"
+      ]
+    },
+    {
+      "slug": "fieldai",
+      "name": "FieldAI",
+      "group": "company",
+      "entityId": "fieldai",
+      "definition": "FieldAI的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "figure-ai",
+      "name": "Figure AI",
+      "group": "company",
+      "entityId": "figure-ai",
+      "definition": "Figure AI的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Figure"
+      ]
+    },
+    {
+      "slug": "foundation",
+      "name": "Foundation Robotics",
+      "group": "company",
+      "entityId": "foundation",
+      "definition": "Foundation Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Foundation Robotics"
+      ]
+    },
+    {
+      "slug": "fourier-intelligence",
+      "name": "Fourier Intelligence/傅利叶智能",
+      "group": "company",
+      "entityId": "fourier-intelligence",
+      "definition": "Fourier Intelligence的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "傅利叶智能"
+      ]
+    },
+    {
+      "slug": "fudan-multimodal-embodied-intelligence",
+      "name": "Fudan Multimodal Embodied Intelligence",
+      "group": "company",
+      "entityId": "fudan-multimodal-embodied-intelligence",
+      "definition": "Fudan Multimodal Embodied Intelligence的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "futuring-robot",
+      "name": "Futuring Robot/未来不远",
+      "group": "company",
+      "entityId": "futuring-robot",
+      "definition": "Futuring Robot的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Futuring Robot",
+        "未来不远"
+      ]
+    },
+    {
+      "slug": "galaxea",
+      "name": "Galaxea/星海图",
+      "group": "company",
+      "entityId": "galaxea",
+      "definition": "Galaxea的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Galaxea",
+        "星海图"
+      ]
+    },
+    {
+      "slug": "galbot",
+      "name": "Galbot/银河通用",
+      "group": "company",
+      "entityId": "galbot",
+      "definition": "Galbot的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "银河通用"
+      ]
+    },
+    {
+      "slug": "genesis-ai",
+      "name": "Genesis AI",
+      "group": "company",
+      "entityId": "genesis-ai",
+      "definition": "Genesis AI的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Genesis AI"
+      ]
+    },
+    {
+      "slug": "gigaai",
+      "name": "GigaAI/极佳科技",
+      "group": "company",
+      "entityId": "gigaai",
+      "definition": "GigaAI的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "GigaAI",
+        "极佳科技"
+      ]
+    },
+    {
+      "slug": "harbin-institute-of-technology-robotics",
+      "name": "Harbin Institute of Technology Robotics",
+      "group": "company",
+      "entityId": "harbin-institute-of-technology-robotics",
+      "definition": "Harbin Institute of Technology Robotics的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "hcfa",
+      "name": "Hcfa/禾川科技",
+      "group": "company",
+      "entityId": "hcfa",
+      "definition": "Hcfa的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Hcfa",
+        "禾川科技"
+      ]
+    },
+    {
+      "slug": "holiday-robotics",
+      "name": "Holiday Robotics",
+      "group": "company",
+      "entityId": "holiday-robotics",
+      "definition": "Holiday Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Holiday Robotics"
+      ]
+    },
+    {
+      "slug": "xinyichang",
+      "name": "HOSON/新益昌",
+      "group": "company",
+      "entityId": "xinyichang",
+      "definition": "HOSON的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "HOSON",
+        "新益昌"
+      ]
     },
     {
       "slug": "hugging-face",
       "name": "Hugging Face",
       "group": "company",
       "entityId": "hugging-face",
-      "definition": "Hugging Face 开源社区动态：热门模型与数据集、排行榜变化与开源生态的晴雨表。"
+      "definition": "Hugging Face 的 LeRobot、机器人数据集、模型与开源开发工具动态。"
     },
     {
-      "slug": "cursor",
-      "name": "Cursor",
+      "slug": "intrinsic",
+      "name": "Intrinsic",
       "group": "company",
-      "entityId": "cursor",
-      "definition": "Cursor（Anysphere）的编辑器与编码 Agent 动态：产品迭代、自研模型与定价变化。"
+      "entityId": "intrinsic",
+      "definition": "Intrinsic的机器人产品、模型、研究、融资、应用与合作动态。"
     },
     {
-      "slug": "openrouter",
-      "name": "OpenRouter",
+      "slug": "iplusmobot",
+      "name": "IPLUS MOBOT/迦智科技",
       "group": "company",
-      "entityId": "openrouter",
-      "definition": "OpenRouter 模型路由平台动态：新模型上架、用量排行与开发者选型的真实市场信号。"
+      "entityId": "iplusmobot",
+      "definition": "IPLUS MOBOT的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "IPLUS MOBOT",
+        "迦智科技"
+      ]
     },
     {
-      "slug": "agent",
-      "name": "Agent 智能体",
-      "group": "field",
-      "tags": [
-        "Agent"
-      ],
-      "definition": "让模型自主规划、调用工具、完成多步任务的技术方向——从 Claude Code、Manus 到各家 Agent 框架与评测基准的全部动态。"
+      "slug": "jaka-robotics",
+      "name": "JAKA Robotics/节卡机器人",
+      "group": "company",
+      "entityId": "jaka-robotics",
+      "definition": "JAKA Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "JAKA Robotics",
+        "节卡机器人"
+      ]
     },
     {
-      "slug": "coding",
-      "name": "AI 编码",
-      "group": "field",
-      "tags": [
-        "编码"
-      ],
-      "definition": "AI 写代码的一切：编码助手、Vibe Coding、代码模型评测与开发工作流变革。"
+      "slug": "k-scale-labs",
+      "name": "K-Scale Labs",
+      "group": "company",
+      "entityId": "k-scale-labs",
+      "definition": "K-Scale Labs的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "K-Scale Labs",
+        "K-Scale 实验室"
+      ]
     },
     {
-      "slug": "reasoning",
-      "name": "推理能力",
-      "group": "field",
-      "tags": [
-        "推理"
-      ],
-      "definition": "模型推理能力的进展：思维链、推理模型、数学与逻辑基准的突破与争议。"
+      "slug": "keenon-robotics",
+      "name": "Keenon Robotics/擎朗智能",
+      "group": "company",
+      "entityId": "keenon-robotics",
+      "definition": "Keenon Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Keenon Robotics",
+        "擎朗智能"
+      ]
+    },
+    {
+      "slug": "kepler-robot",
+      "name": "Kepler Robot/开普勒机器人",
+      "group": "company",
+      "entityId": "kepler-robot",
+      "definition": "Kepler Robot的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Kepler Robot",
+        "开普勒机器人"
+      ]
+    },
+    {
+      "slug": "leju-robotics",
+      "name": "Leju Robotics/乐聚机器人",
+      "group": "company",
+      "entityId": "leju-robotics",
+      "definition": "Leju Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "乐聚机器人"
+      ]
+    },
+    {
+      "slug": "limx-dynamics",
+      "name": "LimX Dynamics/逐际动力",
+      "group": "company",
+      "entityId": "limx-dynamics",
+      "definition": "LimX Dynamics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "逐际动力"
+      ]
+    },
+    {
+      "slug": "luming-robotics",
+      "name": "Lumos Robotics/鹿明机器人",
+      "group": "company",
+      "entityId": "luming-robotics",
+      "definition": "Lumos Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Lumos Robotics",
+        "鹿明机器人"
+      ]
+    },
+    {
+      "slug": "magiclab",
+      "name": "MagicLab/魔法原子",
+      "group": "company",
+      "entityId": "magiclab",
+      "definition": "MagicLab的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "MagicLab",
+        "魔法原子"
+      ]
+    },
+    {
+      "slug": "mentee-robotics",
+      "name": "Mentee Robotics",
+      "group": "company",
+      "entityId": "mentee-robotics",
+      "definition": "Mentee Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Mentee Robotics"
+      ]
+    },
+    {
+      "slug": "minerva-humanoids",
+      "name": "Minerva Humanoids",
+      "group": "company",
+      "entityId": "minerva-humanoids",
+      "definition": "Minerva Humanoids的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Minerva Humanoids"
+      ]
+    },
+    {
+      "slug": "mirrorme-technology",
+      "name": "MirrorMe Technology/镜识科技",
+      "group": "company",
+      "entityId": "mirrorme-technology",
+      "definition": "MirrorMe Technology的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "MirrorMe Technology",
+        "镜识科技"
+      ]
+    },
+    {
+      "slug": "mit-csail",
+      "name": "MIT CSAIL",
+      "group": "company",
+      "entityId": "mit-csail",
+      "definition": "MIT CSAIL的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "CSAIL"
+      ]
+    },
+    {
+      "slug": "neura-robotics",
+      "name": "NEURA Robotics",
+      "group": "company",
+      "entityId": "neura-robotics",
+      "definition": "NEURA Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "NEURA Robotics",
+        "纽鼐机器人"
+      ]
+    },
+    {
+      "slug": "noetix-robotics",
+      "name": "Noetix Robotics/松延动力",
+      "group": "company",
+      "entityId": "noetix-robotics",
+      "definition": "Noetix Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Noetix Robotics",
+        "松延动力"
+      ]
+    },
+    {
+      "slug": "nvidia",
+      "name": "NVIDIA 英伟达",
+      "group": "company",
+      "entityId": "nvidia",
+      "definition": "NVIDIA 的机器人仿真、Isaac 开发工具、机器人模型与端侧计算动态。",
+      "aliases": [
+        "NVIDIA",
+        "英伟达"
+      ]
+    },
+    {
+      "slug": "paxini",
+      "name": "PaXini/帕西尼",
+      "group": "company",
+      "entityId": "paxini",
+      "definition": "PaXini的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "PaXini",
+        "帕西尼"
+      ]
+    },
+    {
+      "slug": "persona-ai",
+      "name": "Persona AI",
+      "group": "company",
+      "entityId": "persona-ai",
+      "definition": "Persona AI的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Persona AI"
+      ]
+    },
+    {
+      "slug": "physical-intelligence",
+      "name": "Physical Intelligence",
+      "group": "company",
+      "entityId": "physical-intelligence",
+      "definition": "Physical Intelligence的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "pku-epic-lab",
+      "name": "PKU EPIC Lab",
+      "group": "company",
+      "entityId": "pku-epic-lab",
+      "definition": "PKU EPIC Lab的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "pku-intelligent-robotics-open-laboratory",
+      "name": "PKU Intelligent Robotics Open Laboratory",
+      "group": "company",
+      "entityId": "pku-intelligent-robotics-open-laboratory",
+      "definition": "PKU Intelligent Robotics Open Laboratory的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "pndbotics",
+      "name": "PNDbotics",
+      "group": "company",
+      "entityId": "pndbotics",
+      "definition": "PNDbotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "PNDbotics"
+      ]
+    },
+    {
+      "slug": "psibot",
+      "name": "PsiBot/灵初智能",
+      "group": "company",
+      "entityId": "psibot",
+      "definition": "PsiBot的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "PsiBot",
+        "灵初智能"
+      ]
+    },
+    {
+      "slug": "pudu-robotics",
+      "name": "Pudu Robotics/普渡科技",
+      "group": "company",
+      "entityId": "pudu-robotics",
+      "definition": "Pudu Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Pudu Robotics",
+        "普渡科技"
+      ]
+    },
+    {
+      "slug": "realbotix",
+      "name": "Realbotix",
+      "group": "company",
+      "entityId": "realbotix",
+      "definition": "Realbotix的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Realbotix"
+      ]
+    },
+    {
+      "slug": "robco",
+      "name": "RobCo",
+      "group": "company",
+      "entityId": "robco",
+      "definition": "RobCo的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "RobCo"
+      ]
+    },
+    {
+      "slug": "roboforce",
+      "name": "RoboForce",
+      "group": "company",
+      "entityId": "roboforce",
+      "definition": "RoboForce的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "RoboForce"
+      ]
+    },
+    {
+      "slug": "robotera",
+      "name": "RobotEra/星动纪元",
+      "group": "company",
+      "entityId": "robotera",
+      "definition": "RobotEra的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "星动纪元"
+      ]
+    },
+    {
+      "slug": "yifei-technology",
+      "name": "Robotphoenix/翼菲科技",
+      "group": "company",
+      "entityId": "yifei-technology",
+      "definition": "Robotphoenix的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Robotphoenix",
+        "翼菲科技"
+      ]
+    },
+    {
+      "slug": "sanctuary-ai",
+      "name": "Sanctuary AI",
+      "group": "company",
+      "entityId": "sanctuary-ai",
+      "definition": "Sanctuary AI的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "shanghai-ai-laboratory-embodied-intelligence",
+      "name": "Shanghai AI Laboratory - Embodied Intelligence",
+      "group": "company",
+      "entityId": "shanghai-ai-laboratory-embodied-intelligence",
+      "definition": "Shanghai AI Laboratory - Embodied Intelligence的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "上海人工智能实验室"
+      ]
+    },
+    {
+      "slug": "sharpa",
+      "name": "Sharpa",
+      "group": "company",
+      "entityId": "sharpa",
+      "definition": "Sharpa的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Sharpa"
+      ]
+    },
+    {
+      "slug": "shenyang-institute-of-automation-cas",
+      "name": "Shenyang Institute of Automation CAS",
+      "group": "company",
+      "entityId": "shenyang-institute-of-automation-cas",
+      "definition": "Shenyang Institute of Automation CAS的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "中国科学院沈阳自动化研究所"
+      ]
+    },
+    {
+      "slug": "simplexity-robotics",
+      "name": "Simplexity Robotics/至简动力",
+      "group": "company",
+      "entityId": "simplexity-robotics",
+      "definition": "Simplexity Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Simplexity Robotics",
+        "至简动力"
+      ]
+    },
+    {
+      "slug": "skild-ai",
+      "name": "Skild AI",
+      "group": "company",
+      "entityId": "skild-ai",
+      "definition": "Skild AI的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "spirit-ai",
+      "name": "Spirit AI/千寻智能",
+      "group": "company",
+      "entityId": "spirit-ai",
+      "definition": "Spirit AI的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Spirit AI",
+        "千寻智能"
+      ]
+    },
+    {
+      "slug": "standard-bots",
+      "name": "Standard Bots",
+      "group": "company",
+      "entityId": "standard-bots",
+      "definition": "Standard Bots的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Standard Bots"
+      ]
+    },
+    {
+      "slug": "standard-robots",
+      "name": "Standard Robots/斯坦德机器人",
+      "group": "company",
+      "entityId": "standard-robots",
+      "definition": "Standard Robots的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Standard Robots",
+        "斯坦德机器人"
+      ]
+    },
+    {
+      "slug": "stanford-robotics",
+      "name": "Stanford Robotics",
+      "group": "company",
+      "entityId": "stanford-robotics",
+      "definition": "Stanford Robotics的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "stial-technologies",
+      "name": "Stial/斯帝尔科技",
+      "group": "company",
+      "entityId": "stial-technologies",
+      "definition": "Stial的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Stial",
+        "斯帝尔科技"
+      ]
+    },
+    {
+      "slug": "sunday-robotics",
+      "name": "Sunday Robotics",
+      "group": "company",
+      "entityId": "sunday-robotics",
+      "definition": "Sunday Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Sunday Robotics"
+      ]
+    },
+    {
+      "slug": "swancor",
+      "name": "Swancor/上纬新材",
+      "group": "company",
+      "entityId": "swancor",
+      "definition": "Swancor的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Swancor",
+        "上纬新材"
+      ]
+    },
+    {
+      "slug": "tangible-robots",
+      "name": "Tangible Robots",
+      "group": "company",
+      "entityId": "tangible-robots",
+      "definition": "Tangible Robots的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Tangible Robots"
+      ]
+    },
+    {
+      "slug": "tars-robotics",
+      "name": "TARS Robotics/它石智航",
+      "group": "company",
+      "entityId": "tars-robotics",
+      "definition": "TARS Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "TARS Robotics",
+        "它石智航"
+      ]
+    },
+    {
+      "slug": "tekntrash",
+      "name": "TeknTrash",
+      "group": "company",
+      "entityId": "tekntrash",
+      "definition": "TeknTrash的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "TeknTrash"
+      ]
+    },
+    {
+      "slug": "tetrabot",
+      "name": "TetraBOT/天创机器人",
+      "group": "company",
+      "entityId": "tetrabot",
+      "definition": "TetraBOT的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "TetraBOT",
+        "天创机器人"
+      ]
+    },
+    {
+      "slug": "toyota-research-institute-robotics",
+      "name": "Toyota Research Institute Robotics",
+      "group": "company",
+      "entityId": "toyota-research-institute-robotics",
+      "definition": "Toyota Research Institute Robotics的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "tsinghua-embodied-intelligence-and-robotics-institute",
+      "name": "Tsinghua Embodied Intelligence and Robotics Institute",
+      "group": "company",
+      "entityId": "tsinghua-embodied-intelligence-and-robotics-institute",
+      "definition": "Tsinghua Embodied Intelligence and Robotics Institute的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "清华大学具身智能与机器人研究院"
+      ]
+    },
+    {
+      "slug": "tum-mirmi",
+      "name": "TUM MIRMI",
+      "group": "company",
+      "entityId": "tum-mirmi",
+      "definition": "TUM MIRMI的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "ubtech-robotics",
+      "name": "UBTECH Robotics/优必选",
+      "group": "company",
+      "entityId": "ubtech-robotics",
+      "definition": "UBTECH Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "UBTECH",
+        "优必选"
+      ]
+    },
+    {
+      "slug": "unitree-robotics",
+      "name": "Unitree Robotics/宇树科技",
+      "group": "company",
+      "entityId": "unitree-robotics",
+      "definition": "Unitree Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Unitree",
+        "宇树",
+        "宇树科技"
+      ]
+    },
+    {
+      "slug": "unix-ai",
+      "name": "UniX AI/优理奇",
+      "group": "company",
+      "entityId": "unix-ai",
+      "definition": "UniX AI的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "UniX AI",
+        "优理奇"
+      ]
+    },
+    {
+      "slug": "vinmotion",
+      "name": "VinMotion",
+      "group": "company",
+      "entityId": "vinmotion",
+      "definition": "VinMotion的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "VinMotion"
+      ]
+    },
+    {
+      "slug": "weijing-intelligence",
+      "name": "vizumtech/伟景智能",
+      "group": "company",
+      "entityId": "weijing-intelligence",
+      "definition": "vizumtech的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "vizumtech",
+        "伟景智能"
+      ]
+    },
+    {
+      "slug": "wandercraft",
+      "name": "Wandercraft",
+      "group": "company",
+      "entityId": "wandercraft",
+      "definition": "Wandercraft的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Wandercraft"
+      ]
+    },
+    {
+      "slug": "west-lake-robotics",
+      "name": "West Lake Robotics/西湖机器人",
+      "group": "company",
+      "entityId": "west-lake-robotics",
+      "definition": "West Lake Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "West Lake Robotics",
+        "西湖机器人"
+      ]
+    },
+    {
+      "slug": "wirobotics",
+      "name": "WIRobotics",
+      "group": "company",
+      "entityId": "wirobotics",
+      "definition": "WIRobotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "WIRobotics"
+      ]
+    },
+    {
+      "slug": "x-square-robot",
+      "name": "X Square Robot/自变量机器人",
+      "group": "company",
+      "entityId": "x-square-robot",
+      "definition": "X Square Robot的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "X Square Robot",
+        "自变量机器人"
+      ]
+    },
+    {
+      "slug": "youbaote",
+      "name": "Youbaote Robotics/优宝特",
+      "group": "company",
+      "entityId": "youbaote",
+      "definition": "Youbaote Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Youbaote Robotics",
+        "优宝特"
+      ]
+    },
+    {
+      "slug": "youibot",
+      "name": "YOUIBOT/优艾智合",
+      "group": "company",
+      "entityId": "youibot",
+      "definition": "YOUIBOT的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "YOUIBOT",
+        "优艾智合"
+      ]
+    },
+    {
+      "slug": "yueqan-bionic",
+      "name": "Yue Quan Bionics/月泉仿生",
+      "group": "company",
+      "entityId": "yueqan-bionic",
+      "definition": "Yue Quan Bionics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Yue Quan Bionics",
+        "月泉仿生"
+      ]
+    },
+    {
+      "slug": "zerith-robotics",
+      "name": "Zerith Robotics/零次方",
+      "group": "company",
+      "entityId": "zerith-robotics",
+      "definition": "Zerith Robotics的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Zerith Robotics",
+        "零次方"
+      ]
+    },
+    {
+      "slug": "zeroth",
+      "name": "Zeroth/元点智能",
+      "group": "company",
+      "entityId": "zeroth",
+      "definition": "Zeroth的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "Zeroth",
+        "元点智能"
+      ]
+    },
+    {
+      "slug": "zhejiang-university-robotics",
+      "name": "Zhejiang University Robotics",
+      "group": "company",
+      "entityId": "zhejiang-university-robotics",
+      "definition": "Zhejiang University Robotics的机器人产品、模型、研究、融资、应用与合作动态。"
+    },
+    {
+      "slug": "tlibot",
+      "name": "天链机器人",
+      "group": "company",
+      "entityId": "tlibot",
+      "definition": "天链机器人的机器人产品、模型、研究、融资、应用与合作动态。",
+      "aliases": [
+        "天链机器人"
+      ]
     },
     {
       "slug": "multimodal",
-      "name": "多模态",
+      "name": "感知与定位",
       "group": "field",
       "tags": [
-        "多模态"
+        "感知与定位"
       ],
-      "definition": "文本之外的能力：视觉理解、图文混合、音视频输入输出的模型与产品进展。"
+      "definition": "视觉、三维与触觉感知、传感器融合、SLAM、地图与重定位、本体姿态和接触状态估计、地形感知。回答环境和机器人当前是什么状态；传感器硬件设计归本体与核心部件。"
     },
     {
-      "slug": "image-gen",
-      "name": "图像生成",
+      "slug": "agent",
+      "name": "规划与决策",
       "group": "field",
       "tags": [
-        "图像生成"
+        "规划与决策"
       ],
-      "definition": "AI 画图的最前线：文生图模型迭代、图像编辑能力与创作工具生态的全部动态。"
+      "definition": "任务分解、行为树、任务与运动联合规划、路径和轨迹规划、自主导航、避障、落足点规划、多机任务分配。回答做什么、按什么顺序、采用什么路线或动作；姿态估计归感知与定位，轨迹跟踪归运动控制。"
     },
     {
-      "slug": "video",
-      "name": "AI 视频",
+      "slug": "motion-control",
+      "name": "运动控制",
       "group": "field",
       "tags": [
-        "视频"
+        "运动控制"
       ],
-      "definition": "AI 视频生成与理解：文生视频模型、视频编辑工具与影视创作变革的追踪。"
+      "definition": "动力学、轨迹跟踪、力控、阻抗控制、模型预测控制、足式运动、步态、平衡、全身控制、抗扰动、运动与操作协同。覆盖四足、人形、机械臂等机器人的动作执行；不因有机器人演示就打这个标签。"
     },
     {
-      "slug": "voice",
-      "name": "语音与音频",
+      "slug": "manipulation",
+      "name": "抓取与操作",
       "group": "field",
       "tags": [
-        "语音"
+        "抓取与操作"
       ],
-      "definition": "AI 语音与音频的进展：语音合成、实时对话、音乐生成与音频理解的模型与产品。"
+      "definition": "抓取、灵巧手操作、双臂协作、装配、接触操作、柔性物体操作、工具使用、移动操作。重点是改变物体状态或完成操作任务；灵巧手机构与关节硬件归本体与核心部件。"
     },
     {
       "slug": "embodied",
-      "name": "具身智能",
+      "name": "机器人模型与学习",
       "group": "field",
       "tags": [
-        "具身智能"
+        "机器人模型与学习"
       ],
-      "definition": "AI 走进物理世界：人形机器人、具身基础模型与真实环境操作能力的进展追踪。"
-    },
-    {
-      "slug": "on-device",
-      "name": "端侧 AI",
-      "group": "field",
-      "tags": [
-        "端侧"
-      ],
-      "definition": "跑在手机、电脑与边缘设备上的 AI：小模型、本地推理与端侧芯片的进展。"
-    },
-    {
-      "slug": "open-source",
-      "name": "开源生态",
-      "group": "field",
-      "tags": [
-        "开源生态",
-        "开源/仓库"
-      ],
-      "definition": "开源模型、框架与仓库动态：权重开放、社区项目爆火、开源与闭源的力量消长。"
-    },
-    {
-      "slug": "engineering",
-      "name": "部署工程",
-      "group": "field",
-      "tags": [
-        "部署/工程"
-      ],
-      "definition": "把模型跑起来的工程实践：推理优化、显存与成本、Serving 架构与基础设施选型。"
+      "definition": "机器人 VLA、通用动作模型、世界模型、模仿学习、强化学习、技能与运动策略学习、在线适应、跨任务和跨本体迁移。重点是模型、策略或学习方法；发布数据集归数据与仿真，优化推理部署归软件与计算系统。"
     },
     {
       "slug": "data-training",
-      "name": "数据与训练",
+      "name": "数据与仿真",
       "group": "field",
       "tags": [
-        "数据/训练"
+        "数据与仿真"
       ],
-      "definition": "训练侧的门道：数据集构建、合成数据、预训练与后训练方法、算力与训练成本。"
+      "definition": "示教、采集用遥操作、动作重定向、机器人数据集、数据质量、物理仿真、合成数据、数字孪生、域随机化、虚实迁移。重点是训练与验证的数据、环境和工具；用仿真验证新学习算法时，按算法贡献归机器人模型与学习，不自动加本标签。"
+    },
+    {
+      "slug": "robot-hardware",
+      "name": "本体与核心部件",
+      "group": "field",
+      "tags": [
+        "本体与核心部件"
+      ],
+      "definition": "构型、机构、腿足与灵巧手硬件、软体与仿生结构、机电设计、电机、减速器、执行器、关节模组、驱动器、传感器硬件。仅发布整机或融资而没有技术细节，不自动打此标签；机器人芯片与计算平台归软件与计算系统。"
+    },
+    {
+      "slug": "engineering",
+      "name": "软件与计算系统",
+      "group": "field",
+      "tags": [
+        "软件与计算系统"
+      ],
+      "definition": "ROS 2、中间件、通信、硬件驱动、标定调试、实时系统、系统集成、集群运行管理、计算平台、端侧推理、模型部署、功耗和延迟优化。ROS、MCP、开源仅是所用技术或发布方式时，仍按材料的主要技术贡献归类。"
+    },
+    {
+      "slug": "voice",
+      "name": "人机交互与协作",
+      "group": "field",
+      "tags": [
+        "人机交互与协作"
+      ],
+      "definition": "自然语言、语音与手势交互、意图理解、共享自主、远程操控体验、人机协作。遥操作用于采集训练数据时归数据与仿真；研究操作者交互、反馈或协作体验时归本方向。"
     },
     {
       "slug": "safety",
-      "name": "安全对齐",
+      "name": "安全与可靠性",
       "group": "field",
       "tags": [
-        "安全/对齐"
+        "安全与可靠性"
       ],
-      "definition": "AI 安全与对齐：越狱与防御、模型行为研究、安全评测与治理框架的进展。"
-    },
-    {
-      "slug": "mcp",
-      "name": "MCP 与工具调用",
-      "group": "field",
-      "tags": [
-        "MCP/工具调用"
-      ],
-      "definition": "模型连接外部世界的协议与实践：MCP 生态、function calling、工具链集成的动态。"
+      "definition": "功能安全、碰撞防护、防跌倒约束、故障检测与恢复、耐久与可靠性测试、机器人系统安全。常规控制实验中没有跌倒，不自动等于安全研究；泛聊天模型对齐不属于机器人技术方向。"
     },
     {
       "slug": "model-releases",
@@ -259,7 +1313,7 @@
       "tags": [
         "模型发布"
       ],
-      "definition": "新模型的发布、开源与迭代：大模型厂商的旗舰更新、开源权重放出、性能与价格变化的第一时间记录。"
+      "definition": "机器人新模型、新版本或首次开放权重。既有模型的榜单成绩归评测基准，仅价格、配额或服务可用性变化归产品更新。"
     },
     {
       "slug": "product-updates",
@@ -268,7 +1322,7 @@
       "tags": [
         "产品更新"
       ],
-      "definition": "AI 产品与应用的功能上新、改版与商业化动态——谁家的产品变强了、变贵了、能用了。"
+      "definition": "机器人本体、零部件、软件工具、应用与研发平台的发布、功能更新，以及价格、配额或服务可用性变化。讲解使用方法归教程实践，实际商业动作归行业动态。"
     },
     {
       "slug": "papers",
@@ -277,7 +1331,7 @@
       "tags": [
         "论文/研究"
       ],
-      "definition": "值得读的 AI 论文与研究成果：架构创新、训练方法、能力测量与理论进展的精选解读。"
+      "definition": "以新方法、实验设计或研究发现为核心的论文、技术报告、研究数据集与新基准设计。论文附代码或实机演示仍按研究贡献归类。"
     },
     {
       "slug": "benchmarks",
@@ -286,7 +1340,7 @@
       "tags": [
         "评测/基准"
       ],
-      "definition": "模型到底谁强：Benchmark 成绩、评测方法论争议与排行榜变化的持续记录。"
+      "definition": "既有模型、机器人或系统的测试成绩、对比实测、复现、排行榜变化与评测方法争议。提出新研究方法或新基准设计归论文研究，宣传演示不自动算评测。"
     },
     {
       "slug": "tutorials",
@@ -295,7 +1349,7 @@
       "tags": [
         "教程/实践"
       ],
-      "definition": "拿来就能用的实操内容：提示词技巧、工作流搭建、工具用法与踩坑经验。"
+      "definition": "机器人研发、集成、调试、训练、运维的可复用方法、工具用法、科普讲解与工程复盘。单纯发布工具归产品更新，以判断和主张为主的内容归大佬观点。"
     },
     {
       "slug": "opinions",
@@ -304,7 +1358,7 @@
       "tags": [
         "大佬观点"
       ],
-      "definition": "行业关键人物在想什么：创始人访谈、研究者论战、投资人判断的观点集合。"
+      "definition": "以作者的解释、判断、主张、预测或访谈观点为核心的内容。保留既有名称，但不以作者名气、职位或公司身份决定归类；宣布融资等实际动作归行业动态。"
     },
     {
       "slug": "trends",
@@ -313,7 +1367,7 @@
       "tags": [
         "现象/趋势"
       ],
-      "definition": "正在发生的行业级变化：使用习惯迁移、能力涌现、社会影响与市场格局的观察。"
+      "definition": "以跨公司、群体或行业的持续变化为核心的观察与分析，包括使用习惯、技术能力、市场格局和社会影响。以个人判断或主张为核心归大佬观点，单次商业动作归行业动态。"
     },
     {
       "slug": "industry",
@@ -322,7 +1376,7 @@
       "tags": [
         "行业动态"
       ],
-      "definition": "AI 行业的商业脉搏：融资并购、人事变动、合作与竞争、政策与市场信号。"
+      "definition": "机器人行业已发生的融资并购、经营、人事、订单、产能、合作、客户试点、实际部署、诉讼与事故调查进展。政策、监管措施和规则发布归政策监管，使用方法归教程实践。"
     },
     {
       "slug": "policy",
@@ -331,7 +1385,7 @@
       "tags": [
         "政策/监管"
       ],
-      "definition": "AI 相关政策法规与政府监管动态：立法进展、出口管制与全球治理框架的追踪。"
+      "definition": "机器人相关政策法规、监管措施、技术标准、准入与合规规则的发布或变化。安全算法归论文研究或教程实践，安全性能测试归评测基准，事故调查进展归行业动态。"
     }
   ]
 }

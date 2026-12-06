@@ -2,7 +2,7 @@ import { data, useLoaderData } from "react-router";
 import type { Route } from "./+types/report-detail";
 import type { ReportDetail, ReportNavigationResponse, ReportKind } from "@aihot/contracts/site";
 import { SITE, subjectAfter, withSubject } from "@aihot/site";
-import { apiGet, cachedPage, loadOr404 } from "../lib/api.server";
+import { apiExists, apiGet, cachedPage, loadOr404, uncachedPage } from "../lib/api.server";
 import { pageReuse } from "../lib/page-reuse";
 import { pageMeta, reportLd, titled } from "../lib/seo";
 import { beijingDate } from "@aihot/contracts/time";
@@ -29,7 +29,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     loadOr404<ReportDetail>(`/api/site/reports/${kind}/${key}`, { signal: request.signal }),
     apiGet<ReportNavigationResponse>(`/api/site/reports/${kind}/navigation/${key}`, { signal: request.signal }),
   ]);
-  return cachedPage(3600, { report, index, today: beijingDate(Date.now()) });
+  const value = { report, index, today: beijingDate(Date.now()) };
+  if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return cachedPage(3600, { ...value, englishReady: false });
+  const englishReady = await apiExists(`/api/site/reports/${kind}/${key}?lang=en`, request.signal)
+    .catch((error: unknown) => { if (request.signal.aborted) throw error; return false; });
+  return uncachedPage({ ...value, englishReady });
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -43,6 +47,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     path,
     image: `/og/reports/${r.kind}/${r.key}.png`,
     type: "article",
+    alternates: loaderData.englishReady ? { zh: path, en: `/en${path}` } : undefined,
     jsonLd: reportLd(r, path, description),
   }), feedLink(r.kind)];
 }

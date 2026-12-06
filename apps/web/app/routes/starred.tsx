@@ -12,6 +12,7 @@ import { readSnapshot, restoreAnchor, useSaveOnLeave } from "../lib/restore";
 import { PhoneBar } from "../components/shell/PhoneBar";
 import type { Screen } from "../components/shell/screens";
 import { webModules } from "../site-modules";
+import { localeFromPath } from "../lib/locale";
 
 export const handle: Screen = { tab: "me", name: "收藏" };
 
@@ -23,7 +24,14 @@ export function meta() {
   return pageMeta({ title: "我的收藏", description: `保存在这台设备上的 ${SITE.name} 收藏。`, path: "/starred", noindex: true });
 }
 
-function reportText(r: ImportReport): string {
+function reportText(r: ImportReport, english = false): string {
+  if (english) {
+    const parts = [`Added ${r.starredAdded} bookmarks`, `Added ${r.readAdded} read records`];
+    if (r.starredSkipped || r.readSkipped) parts.push(`Skipped ${r.starredSkipped + r.readSkipped} entries that exceeded limits or had invalid data`);
+    if (r.themeApplied) parts.push("Applied the imported appearance setting");
+    if (r.readFailed) parts.push("Could not save read records because browser storage is full or unavailable");
+    return parts.join(". ");
+  }
   const parts = [`新增收藏 ${r.starredAdded} 条`, `已读记录 ${r.readAdded} 条`];
   if (r.starredSkipped || r.readSkipped) parts.push(`超出上限或格式不对而跳过 ${r.starredSkipped + r.readSkipped} 条`);
   if (r.themeApplied) parts.push("已沿用导入的深浅色设置");
@@ -32,6 +40,9 @@ function reportText(r: ImportReport): string {
 }
 
 export default function StarredPage() {
+  const location = useLocation();
+  const english = localeFromPath(location.pathname) === "en";
+  const prefix = english ? "/en" : "";
   const starred = useStarred();
   const [mounted, setMounted] = useState(false);
   const [availability, setAvailability] = useState<Record<string, ItemAvailability>>({});
@@ -49,7 +60,7 @@ export default function StarredPage() {
     for (let i = 0; i < ids.length; i += 100) batches.push(ids.slice(i, i + 100));
     Promise.all(
       batches.map((batch) =>
-        fetch(`/api/site/items/availability?ids=${encodeURIComponent(batch.join(","))}`, { signal: controller.signal })
+        fetch(`/api/site/items/availability?ids=${encodeURIComponent(batch.join(","))}${english ? "&lang=en" : ""}`, { signal: controller.signal, cache: english ? "no-store" : "default" })
           .then((r) => (r.ok ? (r.json() as Promise<Record<string, ItemAvailability>>) : {}))
           .catch(() => ({})),
       ),
@@ -57,11 +68,11 @@ export default function StarredPage() {
       if (!controller.signal.aborted) setAvailability(Object.assign({}, ...parts));
     });
     return () => controller.abort();
-  }, [mounted, starredIds]);
+  }, [mounted, starredIds, english]);
 
   // Back from an item: the list renders only after mounting (it lives in this browser), so the
   // position comes back once it is there, by the same card anchor the other lists use.
-  const historyKey = useLocation().key;
+  const historyKey = location.key;
   useLayoutEffect(() => {
     if (!mounted || starred.length === 0) return;
     const snap = readSnapshot<null>(historyKey);
@@ -82,9 +93,9 @@ export default function StarredPage() {
     if (!file) return;
     try {
       const report = importBundle(await file.text());
-      setNotice({ kind: report.readFailed ? "error" : "ok", text: `导入完成：${reportText(report)}` });
+      setNotice({ kind: report.readFailed ? "error" : "ok", text: english ? `Import complete: ${reportText(report, true)}` : `导入完成：${reportText(report)}` });
     } catch (e) {
-      setNotice({ kind: "error", text: e instanceof Error ? e.message : "导入失败" });
+      setNotice({ kind: "error", text: english ? "Import failed: invalid or unsupported file" : e instanceof Error ? e.message : "导入失败" });
     }
   };
 
@@ -98,37 +109,37 @@ export default function StarredPage() {
   const action = "text-[12.5px] text-ink-3 transition-colors hover:text-accent";
   return (
     <div className="pb-12">
-      <PhoneBar back={{ to: "/more", label: "我的" }} title="收藏" />
+      <PhoneBar back={{ to: `${prefix}/more`, label: english ? "My" : "我的" }} title={english ? "Bookmarks" : "收藏"} />
       <header className="flex flex-col gap-2 pb-4 pt-3 sm:flex-row sm:items-start sm:justify-between lg:pt-1">
         <div>
-          <h1 data-page-title="" className="text-[24px] font-semibold leading-[1.3] text-ink">收藏</h1>
-          <p className="mt-1.5 text-[13px] text-ink-3">{`本机收藏的 ${SITE.name} 内容，适合稍后阅读和回看。`}</p>
+          <h1 data-page-title="" className="text-[24px] font-semibold leading-[1.3] text-ink">{english ? "Bookmarks" : "收藏"}</h1>
+          <p className="mt-1.5 text-[13px] text-ink-3">{english ? `Saved ${SITE.name} items on this device for later reading.` : `本机收藏的 ${SITE.name} 内容，适合稍后阅读和回看。`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:pt-1.5">
-          {webModules().flatMap((m) => m.starredImports ?? []).map((i) => (
+          {(english ? [] : webModules().flatMap((m) => m.starredImports ?? [])).map((i) => (
             <button key={i.label} type="button" onClick={() => importFrom(i.run)} className={action}>
               {i.label}
             </button>
           ))}
           <button type="button" onClick={() => fileRef.current?.click()} className={action}>
-            导入文件
+            {english ? "Import file" : "导入文件"}
           </button>
           {mounted && starred.length > 0 && (
             <button type="button" onClick={doExport} className={`${action} inline-flex items-center gap-1`}>
-              <IconDownload size={13} /> 导出
+              <IconDownload size={13} /> {english ? "Export" : "导出"}
             </button>
           )}
           <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" onChange={(e) => doImport(e.target.files?.[0])} />
         </div>
       </header>
-      <p className="rounded-tile border border-line bg-surface px-4 py-2.5 text-[12.5px] text-ink-3">收藏只保存在当前浏览器；清除浏览器数据或换设备后不会同步。</p>
+      <p className="rounded-tile border border-line bg-surface px-4 py-2.5 text-[12.5px] text-ink-3">{english ? "Bookmarks are saved only in this browser. They will not sync if you clear browser data or switch devices." : "收藏只保存在当前浏览器；清除浏览器数据或换设备后不会同步。"}</p>
       <Presence show={!!notice} enter="anim-notice-in" exit="anim-fade-out" duration={160}>
         <div
           role="status"
           className={`mt-3 flex items-start justify-between gap-3 rounded-tile px-4 py-2.5 text-[13px] ${notice?.kind === "ok" ? "bg-accent-soft text-accent-ink dark:text-accent" : "bg-hot-soft text-hot"}`}
         >
           {notice?.text}
-          <button type="button" aria-label="关闭" onClick={() => setNotice(null)} className="shrink-0 opacity-70 hover:opacity-100">
+          <button type="button" aria-label={english ? "Dismiss" : "关闭"} onClick={() => setNotice(null)} className="shrink-0 opacity-70 hover:opacity-100">
             <IconClose size={14} />
           </button>
         </div>
@@ -136,9 +147,9 @@ export default function StarredPage() {
       {!mounted ? null : starred.length === 0 ? (
         <div className="mt-3 flex flex-col items-center rounded-card border border-dashed border-line-strong px-6 py-12 text-center">
           <IconBookmark size={20} className="text-ink-4" />
-          <p className="mt-3 text-[13px] text-ink-3">还没有收藏内容。点开任意一条内容，在详情页点击收藏即可添加。</p>
-          <Link to="/" className="mt-4 text-[12.5px] font-medium text-accent hover:text-accent-ink">
-            去看精选 →
+          <p className="mt-3 text-[13px] text-ink-3">{english ? "No bookmarks yet. Open any item and use the bookmark button to save it here." : "还没有收藏内容。点开任意一条内容，在详情页点击收藏即可添加。"}</p>
+          <Link to={english ? "/en" : "/"} className="mt-4 text-[12.5px] font-medium text-accent hover:text-accent-ink">
+            {english ? "Browse featured →" : "去看精选 →"}
           </Link>
         </div>
       ) : (
@@ -146,31 +157,32 @@ export default function StarredPage() {
           {starred.map((s) => {
             const current = availability[s.id];
             const status = current?.status;
-            const unavailable = status === "unavailable";
+            const unavailable = status === "unavailable" || (english && !current?.title);
+            const displaySummary = english ? current?.summary : current ? current.summary : s.summary;
             return (
               <li key={s.id} data-card-key={s.id} className={`relative border-b border-line-soft py-4 lg:card lg:px-[18px] lg:py-[15px] ${unavailable ? "opacity-70" : "lg:card-hover"}`}>
                 <div className="flex items-center gap-2 text-[12.5px] text-ink-4">
-                  <span className="min-w-0 truncate text-ink-3">{current?.sourceName ?? s.sourceName}</span>
+                  <span className="min-w-0 truncate text-ink-3">{english ? current?.sourceName ?? "Saved item" : current?.sourceName ?? s.sourceName}</span>
                   {s.publishedAt && <span className="num shrink-0">· {fullDateTime(s.publishedAt)}</span>}
                   <span className="ml-auto hidden shrink-0 sm:inline">
-                    收藏于 <span className="num">{fullDateTime(s.savedAt)}</span>
+                    {english ? "Saved" : "收藏于"} <span className="num">{fullDateTime(s.savedAt)}</span>
                   </span>
-                  <button type="button" aria-label="取消收藏" title="取消收藏" onClick={() => removeStar(s.id)} className="relative z-10 -my-1 ml-auto grid size-7 shrink-0 place-items-center rounded-full text-ink-4 transition-colors hover:bg-bg-sunk hover:text-ink sm:ml-0">
+                  <button type="button" aria-label={english ? "Remove bookmark" : "取消收藏"} title={english ? "Remove bookmark" : "取消收藏"} onClick={() => removeStar(s.id)} className="relative z-10 -my-1 ml-auto grid size-7 shrink-0 place-items-center rounded-full text-ink-4 transition-colors hover:bg-bg-sunk hover:text-ink sm:ml-0">
                     <IconClose size={14} />
                   </button>
                 </div>
                 <h2 className="mt-1.5 text-[16px] font-[650] leading-[1.55] text-ink">
                   {unavailable ? (
-                    s.title
+                    english ? "English version unavailable" : current?.title ?? s.title
                   ) : (
-                    <Link viewTransition to={`/items/${s.id}`} className="transition-colors after:absolute after:inset-0 after:content-[''] hover:text-accent">
-                      {s.title}
+                    <Link viewTransition to={`${prefix}/items/${s.id}`} className="transition-colors after:absolute after:inset-0 after:content-[''] hover:text-accent">
+                      {english ? current?.title ?? "English version unavailable" : current?.title ?? s.title}
                     </Link>
                   )}
                 </h2>
-                {s.summary && <p className="mt-1.5 line-clamp-2 text-[14px] leading-[1.75] text-ink-3">{s.summary}</p>}
-                {unavailable && <p className="mt-2 text-[12.5px] text-hot">这条内容已不再公开，收藏会保留直到你手动移除。</p>}
-                {status === "summary-only" && <p className="mt-2 text-[12.5px] text-amber-ink">应来源方要求，这条内容现在只提供摘要。</p>}
+                {displaySummary && <p className="mt-1.5 line-clamp-2 text-[14px] leading-[1.75] text-ink-3">{displaySummary}</p>}
+                {unavailable && <p className="mt-2 text-[12.5px] text-hot">{english ? "This item is withdrawn or its English version is not ready. The bookmark stays until you remove it." : "这条内容已不再公开，收藏会保留直到你手动移除。"}</p>}
+                {status === "summary-only" && <p className="mt-2 text-[12.5px] text-amber-ink">{english ? "At the source owner's request, only a summary is available." : "应来源方要求，这条内容现在只提供摘要。"}</p>}
               </li>
             );
           })}

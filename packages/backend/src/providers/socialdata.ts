@@ -70,7 +70,7 @@ async function get<T>(path: string, request: Omit<ReceiptRequest, "service">,
       headers: { authorization: `Bearer ${key}`, accept: "application/json" },
       timeoutMs: read.timeoutMs,
       maxBytes: read.maxBytes,
-      route: "direct",
+      route: "egress",
     });
     if (res.status === 404 && read.missing) return { response: null, usage: read.missing, cost: null };
     const text = res.text();

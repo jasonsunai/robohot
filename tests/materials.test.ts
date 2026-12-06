@@ -7,7 +7,7 @@ import { tag } from "./setup.ts";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { closeDb, sql } from "@aihot/backend/db";
-import { upsertMaterial } from "@aihot/backend/content/materials";
+import { fillScheduledPublications, upsertMaterial } from "@aihot/backend/content/materials";
 import { identityKeyForUrl } from "@aihot/backend/lib/url";
 
 const SOURCE = `test-materials-${tag()}`;
@@ -31,6 +31,32 @@ test("invalid source timestamps remain unknown on inserts and revisions", async 
   assert.equal((await upsertMaterial({ ...material, title: "Undated, revised" })).revised, true);
   const [row] = await sql`SELECT published_at,published_at_claim,source_updated_at FROM articles WHERE id=${articleId}`;
   assert.deepEqual({ ...row }, { published_at: null, published_at_claim: null, source_updated_at: null });
+});
+
+test("scheduled dates become eligible only near publication and retain explicit backfill", async () => {
+  const now = Date.now();
+  const create = async (name: string, discoveredHours: number, claimHours: number, backfill?: string) => {
+    const publishedAt = new Date(now + claimHours * 3600_000);
+    return upsertMaterial({ sourceId: SOURCE, url: `https://example.com/scheduled-${name}-${tag()}`,
+      title: name, via: "fetch", discoveredAt: new Date(now + discoveredHours * 3600_000),
+      publishedAt, publicationTime: publishedAt.toISOString(), backfill });
+  };
+  const due = await create("due", -2, 0.5);
+  const later = await create("later", -2, 2);
+  const tooFar = await create("too-far", -25, 0.5);
+  const history = await create("history", -2, 0.5, "first-import");
+  const filled = await fillScheduledPublications(SOURCE);
+  assert.ok(filled.includes(due.articleId));
+  assert.ok(filled.includes(history.articleId));
+  assert.ok(!filled.includes(later.articleId));
+  assert.ok(!filled.includes(tooFar.articleId));
+  const [row] = await sql`SELECT published_at, backfill, backfill_reason, revision, processing_state FROM articles WHERE id=${history.articleId}`;
+  assert.ok(row!.published_at);
+  assert.equal(row!.backfill, true);
+  assert.equal(row!.backfill_reason, "first-import");
+  assert.equal(row!.revision, 2);
+  assert.equal(row!.processing_state, "new");
+  assert.ok(!(await fillScheduledPublications(SOURCE)).includes(due.articleId));
 });
 
 /** An article as a history import writes it: imported content, no hash, no history row, analysed. */
@@ -191,4 +217,66 @@ test("characters lost in transit are no revision, lost or restored", async () =>
   assert.equal((await upsertMaterial(edited(garbled[1]!))).revised, true, "a real change is one, lost characters or not");
   for (const report of [edited(clean), edited(garbled[2]!)]) assert.equal((await upsertMaterial(report)).revised, false);
   assert.equal((await state(first.articleId)).revision, 2);
+});
+
+test("a listing's trailing live counters are no revision, its prose numbers are", async () => {
+  // A trending listing ends every entry's description with counters that move on every load.
+  const listed = { sourceId: SOURCE, url: `https://example.com/trending-${tag()}`, title: "A trending repo", via: "fetch" as const };
+  const counted = (stars: string, forks: string) => `An engine that raised 2 million. Language: TypeScript Stars: ${stars} Forks: ${forks}`;
+  const { articleId } = await upsertMaterial({ ...listed, excerpt: counted("12976", "2545") });
+  for (const [stars, forks] of [["12980", "2546"], ["13,001", "2,550"]]) {
+    assert.equal((await upsertMaterial({ ...listed, excerpt: counted(stars!, forks!) })).revised, false);
+  }
+  assert.equal((await state(articleId)).revision, 1);
+  assert.equal((await upsertMaterial({ ...listed, excerpt: counted("13002", "2551").replace("TypeScript", "Rust") })).revised, true, "a changed label's text is a change");
+  assert.equal((await upsertMaterial({ ...listed, excerpt: counted("13003", "2552").replace("Language: TypeScript", "Language: Rust").replace("2 million", "20 million") })).revised, true, "a number in the prose is a correction");
+  const scored = { ...listed, url: `https://example.com/benchmark-${tag()}` };
+  await upsertMaterial({ ...scored, excerpt: "Model benchmark. Accuracy: 90.5" });
+  assert.equal((await upsertMaterial({ ...scored, excerpt: "Model benchmark. Accuracy: 95.2" })).revised, true, "a lone labelled figure is a correction");
+  const labelled = { ...listed, url: `https://example.com/metrics-${tag()}` };
+  await upsertMaterial({ ...labelled, excerpt: "Benchmark. Accuracy: 90 Recall: 80" });
+  assert.equal((await upsertMaterial({ ...labelled, excerpt: "Benchmark. Precision: 90 Recall: 80" })).revised, true, "a changed label is a change");
+  const encoded = { ...listed, url: `https://example.com/encoded-${tag()}` };
+  await upsertMaterial({ ...encoded, excerpt: "A repo. Stars: 100 Forks&#58; 20" });
+  assert.equal((await upsertMaterial({ ...encoded, excerpt: "A repo. Stars: 100 Forks: 20" })).revised, false, "a label written as a reference is still that label");
+});
+
+test("a character reference and its decoded character represent the same material", async () => {
+  const material = { sourceId: SOURCE, url: `https://example.com/entity-${tag()}`, title: "Robot&#8217;s launch", via: "fetch" as const };
+  const { articleId } = await upsertMaterial(material);
+  assert.equal((await upsertMaterial({ ...material, title: "Robot’s launch" })).revised, false);
+  assert.equal((await state(articleId)).revision, 1);
+});
+
+test("publication precision is stored only when supplied and older rows can acquire matching evidence", async () => {
+  const at = new Date("2026-09-26T00:00:00Z");
+  const material = { sourceId: SOURCE, url: `https://example.com/precision-${tag()}`, title: "A report", via: "fetch" as const, publishedAt: at };
+  const { articleId } = await upsertMaterial(material);
+  assert.equal((await sql`SELECT publication_time FROM articles WHERE id=${articleId}`)[0]!.publication_time, null);
+  await upsertMaterial({ ...material, publicationTime: "2026-09-26" });
+  assert.equal((await sql`SELECT publication_time FROM articles WHERE id=${articleId}`)[0]!.publication_time, "2026-09-26");
+  assert.equal((await state(articleId)).revision, 1);
+  await upsertMaterial({ ...material, publicationTime: at.toISOString() });
+  assert.equal((await sql`SELECT publication_time FROM articles WHERE id=${articleId}`)[0]!.publication_time, at.toISOString());
+});
+
+test("presentation-only updates rebase both model translations without a material revision", async () => {
+  const material = { sourceId: SOURCE, url: `https://example.com/layout-${tag()}`, title: "Layout",
+    bodyText: "Original text", bodyHtml: '<p>Original <a href="https://example.com/old">text</a></p>', via: "fetch" as const };
+  const { articleId } = await upsertMaterial(material);
+  await sql`INSERT INTO translations (article_id, lang, revision, body_html, body_text, complete, origin) VALUES
+    (${articleId}, 'zh', 1, '<p>原文<a href="https://example.com/old">文字</a></p>', '原文文字', true, 'model'),
+    (${articleId}, 'en', 1, '<p>Translated <a href="https://example.com/old">text</a></p>', 'Translated text', true, 'model')`;
+  const fresh = '<p>Original <a href="https://example.com/new">text</a></p>';
+  assert.equal((await upsertMaterial({ ...material, bodyHtml: fresh })).revised, false);
+  const [article] = await sql`SELECT revision, body_html FROM articles WHERE id=${articleId}`;
+  assert.equal(article!.revision, 1);
+  assert.equal(article!.body_html, fresh);
+  const translations = await sql`SELECT lang, body_html FROM translations WHERE article_id=${articleId} ORDER BY lang`;
+  assert.equal(translations.length, 2);
+  assert.ok(translations.every(row => row.body_html.includes('href="https://example.com/new"')));
+  assert.match(translations[0]!.body_html, /Translated/);
+  assert.match(translations[1]!.body_html, /原文/);
+  await assert.rejects(upsertMaterial({ ...material, bodyHtml: '<p>Original <strong>text</strong></p>' }), /结构|文字/);
+  assert.equal((await sql`SELECT body_html FROM articles WHERE id=${articleId}`)[0]!.body_html, fresh);
 });

@@ -8,12 +8,39 @@ import http from "node:http";
 import { after, test } from "node:test";
 import { config } from "@aihot/backend/config";
 import { sanitizeBody, trimTrailingChrome } from "@aihot/backend/content/sanitize";
-import { fetchDetail, fromHtml, fromMarkdown } from "@aihot/backend/sources/web-list";
+import { isSignInRedirect, isSignInUrl, readable } from "@aihot/backend/content/extract";
+import { fetchDetail, fetchWebList, fromHtml, fromMarkdown } from "@aihot/backend/sources/web-list";
 import { fetchRss } from "@aihot/backend/sources/rss";
-import { fetchJsonList } from "@aihot/backend/sources/json-list";
+import { embeddedJson, fetchJsonList } from "@aihot/backend/sources/json-list";
 import { noiseFiltered } from "@aihot/backend/sources/filters";
 
 const source = (config: Record<string, unknown>) => ({ id: "test-list", config }) as never;
+
+test("login links are excluded without excluding articles mentioning authentication", () => {
+  for (const path of ["/login", "/users/sign_in", "/wp-login.php", "/account/sign-up"]) {
+    assert.equal(isSignInUrl(`https://example.org${path}`), true, path);
+  }
+  assert.equal(isSignInUrl("https://example.org/auth-for-agents"), false);
+  assert.equal(isSignInRedirect("https://example.org/article", "https://example.org/login?next=article"), true);
+  assert.equal(isSignInRedirect("https://example.org/register", "https://example.org/register/"), false);
+  const html = '<a href="/login">Log in</a><a href="/signup">Sign up</a><a href="/news/release">Robot release</a>';
+  assert.deepEqual(fromHtml(html, "https://example.org/news", source({ url: "https://example.org/news" })).map((item) => item.url), ["https://example.org/news/release"]);
+});
+
+test("a substantial HTTP error page is not accepted as an article", () => {
+  const paragraph = "This service cannot show the page. ".repeat(30);
+  const page = `<html><head><title>404 Not Found</title></head><body><article><h1>404 Not Found</h1><p>${paragraph}</p></article></body></html>`;
+  assert.equal(readable(page, "https://example.org/article"), null);
+  const article = `<html><head><title>A report about HTTP 404 errors</title></head><body><article><h1>A report about HTTP 404 errors</h1><p>${paragraph}</p></article></body></html>`;
+  assert.ok(readable(article, "https://example.org/article"));
+});
+
+test("embedded Next.js arrays retain nested values and brackets inside strings", () => {
+  const items = [{ title: "Robot [new]", tags: ["control", "learning"] }, { title: "Second", tags: [] }];
+  const payload = `2:${JSON.stringify({ items })}\n`;
+  const html = `<script>self.__next_f.push(${JSON.stringify([1, payload])})</script>`;
+  assert.deepEqual(embeddedJson(html, source({ mode: "html_json_key", jsonKey: "items" })), { items });
+});
 
 const pages: Record<string, () => string> = {
   // The Verge's feed: a teaser that ends in "Read the full story", next to a post whose feed carries it whole.
@@ -36,6 +63,13 @@ const pages: Record<string, () => string> = {
   "/zoneless-post": () => `<html><head><meta property="article:published_time" content="2026-09-30 17:43:58"></head><body><p>Post</p></body></html>`,
   // A list API that gives calendar days as yyyymmdd.
   "/days.json": () => JSON.stringify({ data: { list: [{ seq: 695, ttl: "MCFlow", day: "20260922" }, { seq: 1, ttl: "Bad day", day: "20260230" }] } }),
+  "/abstracts.json": () => JSON.stringify([{ id: "paper", title: "Robot study", abstract: "The journal reports an experiment." }]),
+  "/calendar.json": () => JSON.stringify(["2025/03/12", "2026年9月26日", "September 20,2026", "2026-02-30", "January 2026"].map((day, id) => ({ id, title: "Calendar entry", day }))),
+  "/hightorque.json": () => JSON.stringify([
+    { id: 3480, date: "2026-09-20T19:03:43", date_gmt: "2026-09-20T11:03:43", link: "https://www.hightorque.cn/news/first", title: { rendered: "高擎动力新闻一" } },
+    { id: 3471, date: "2026-09-20T11:48:19", date_gmt: "2026-09-20T03:48:19", link: "https://www.hightorque.cn/news/second", title: { rendered: "高擎动力新闻二" } },
+    { id: 3447, date: "2026-09-02T21:31:13", date_gmt: "2026-09-02T13:31:13", link: "https://www.hightorque.cn/news/third", title: { rendered: "高擎动力新闻三" } },
+  ]),
   // Google Developers Blog: no date in the feed or in meta tags, only in JSON-LD.
   "/ld-post": () =>
     `<html><head><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Blog"},` +
@@ -43,6 +77,13 @@ const pages: Record<string, () => string> = {
 };
 const server = http.createServer((req, res) => {
   const path = req.url ?? "";
+  if (path === "/negotiated-list") {
+    const html = '<a href="https://example.org/news/release"><h3>Robot release</h3><time>2026-09-15</time></a>';
+    const json = req.headers.accept?.includes("application/json");
+    res.writeHead(200, { "content-type": json ? "application/json" : "text/html" });
+    res.end(json ? JSON.stringify(html) : html);
+    return;
+  }
   const found = Object.hasOwn(pages, path);
   res.writeHead(found ? 200 : 404, { "content-type": "text/html; charset=utf-8" });
   res.end(found ? pages[path]!() : "");
@@ -200,4 +241,45 @@ test("dates in yyyymmdd and in JSON-LD are read", async () => {
   assert.deepEqual(days.map((c) => c.publishedAt?.toISOString() ?? null), ["2026-09-22T00:00:00.000Z", null], "February 30 is no date");
   const got = await fetchDetail(`${site}/ld-post`, { id: "test-feed", config: { detail: { maxFetches: 20 } } } as never, { date: true, title: false, summary: false, body: false });
   assert.equal(got.publishedAt?.toISOString(), "2026-09-24T00:00:00.000Z");
+});
+
+test("JSON sources declaring abstracts as their body provide the HTML needed for translation", async () => {
+  const config = { url: `${site}/abstracts.json`, titlePaths: ["title"], urlTemplate: "https://example.org/papers/{id}", summaryPaths: ["abstract"] };
+  const [excerpt] = await fetchJsonList({ id: "test-abstract", config } as never);
+  assert.equal(excerpt?.bodyHtml, undefined);
+  const [body] = await fetchJsonList({ id: "test-abstract", config: { ...config, summaryIsBody: true } } as never);
+  assert.equal(body?.bodyHtml, "<p>The journal reports an experiment.</p>");
+  assert.equal(body?.bodyText, "The journal reports an experiment.");
+  assert.equal(body?.bodyStatus, "ok");
+});
+
+test("HTML lists request markup from sites that also negotiate JSON", async () => {
+  const items = await fetchWebList(source({ url: `${site}/negotiated-list`, parseMode: "html", itemSelector: "a", titleSelector: "h3", publishedAtSelector: "time" }));
+  assert.deepEqual(items.map(item => [item.title, item.url, item.publishedAt?.toISOString()]), [["Robot release", "https://example.org/news/release", "2026-09-15T00:00:00.000Z"]]);
+});
+
+test("JSON calendar dates use source time and reject incomplete or impossible days", async () => {
+  const zone = process.env.TZ;
+  try {
+    for (const tz of ["UTC", "Asia/Shanghai", "America/New_York"]) {
+      process.env.TZ = tz;
+      const items = await fetchJsonList(source({ url: `${site}/calendar.json`, titlePaths: ["title"], urlTemplate: "https://example.org/news/{id}", publishedAtPath: "day" }));
+      assert.deepEqual(items.map(item => item.publishedAt?.toISOString() ?? null), ["2025-03-11T16:00:00.000Z", "2026-09-25T16:00:00.000Z", "2026-09-19T16:00:00.000Z", null, null], tz);
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+});
+
+test("WordPress REST posts map rendered titles, original links and local publication dates", async () => {
+  const items = await fetchJsonList({ id: "hightorque", config: {
+    url: `${site}/hightorque.json`, mode: "json_api", titlePaths: ["title.rendered"], urlTemplate: "{raw:link}",
+    publishedAtPath: "date", publishedAtUtcOffset: "+08:00", externalIdPath: "id", sortByPublishedAt: true,
+  } } as never);
+  assert.deepEqual(items.map(item => [item.title, item.url, item.publishedAt?.toISOString(), item.raw]), [
+    ["高擎动力新闻一", "https://www.hightorque.cn/news/first", "2026-09-20T11:03:43.000Z", { externalId: 3480 }],
+    ["高擎动力新闻二", "https://www.hightorque.cn/news/second", "2026-09-20T03:48:19.000Z", { externalId: 3471 }],
+    ["高擎动力新闻三", "https://www.hightorque.cn/news/third", "2026-09-02T13:31:13.000Z", { externalId: 3447 }],
+  ]);
 });

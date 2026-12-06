@@ -65,7 +65,7 @@ export const UNDERSTAND_FLOOR = SELECTION.understandFloor;
 const SCORE_CALL: Record<string, { temperature: number; maxTokens: number; timeoutMs: number }> = {
   "glm-5.3-flash-selection": { temperature: 1, maxTokens: 65_536, timeoutMs: 180_000 },
 };
-const scoreCall = (model: string) => SCORE_CALL[model] ?? { temperature: 0.2, maxTokens: 1024, timeoutMs: 120_000 };
+export const scoreCall = (model: string) => SCORE_CALL[model] ?? { temperature: 0.2, maxTokens: 1024, timeoutMs: 120_000 };
 
 /** The score prompt: the industry's taste (industry/prompts/selection-score.md). */
 export const SCORE_SYSTEM = promptText("selection-score");
@@ -189,12 +189,12 @@ export function normalizeStructure(data: z.infer<typeof StructureSchema>, a: Ana
 }
 
 export interface AnalysisRun {
-  prefilter: { label: "PASS" | "BLOCK" | "UNKNOWN"; reason: string; model: string; receiptId: number; reused: boolean };
+  prefilter: { rawLabel?: "PASS" | "BLOCK" | "UNKNOWN"; label: "PASS" | "BLOCK" | "UNKNOWN"; reason: string; model: string; receiptId: number; reused: boolean };
   /**
    * The independent score calls and the tier threshold they are held against; absent when the material
    * is not scored. `refused`: the model's content filter declined it, so it is not selected.
    */
-  scores: { model: string; threshold: number; values: number[]; receiptIds: number[]; reused: boolean; refused?: boolean } | null;
+  scores: { model: string; threshold: number; values: number[]; receiptIds: number[]; reused: boolean; reusedCalls?: number; newCalls?: number; refused?: boolean } | null;
   /** The reader-facing copy: `understand` (selected, near-selected), `summarize`, `verbatim` (a Chinese short post), `none`. */
   writing: {
     kind: "understand" | "summarize" | "verbatim" | "none";
@@ -218,12 +218,13 @@ export function waitsForPage(a: AnalyzeInputArticle): boolean {
   return a.bodyStatus === "pending" && !a.bodyText && !a.xPost && pageFetchable(a.url, a.source.kind);
 }
 
-type StepOpts = { attemptTag?: string; scoreModel?: string };
+export type ExperimentCall = { model: string; system: string; version: string; purpose: string; identity?: string };
+export type StepOpts = { attemptTag?: string; scoreModel?: string; prefilterCall?: ExperimentCall; scoreCall?: ExperimentCall; threshold?: number };
 type ReceiptObserver = (receiptId: number) => void;
 export class AnalysisInterruptedError extends Error {}
 
 const observableReceiptId = (error: unknown): number | null =>
-  error instanceof ModelOutputError || error instanceof ReceiptUnknownError ? error.receiptId : null;
+  error instanceof ModelOutputError || error instanceof ReceiptUnknownError || error instanceof ProviderRejectedError ? error.receiptId ?? null : null;
 
 function checkAnalysisRunning() {
   if (shutdownSignal.signal.aborted) throw new AnalysisInterruptedError("worker shutting down between analysis stages");
@@ -233,23 +234,23 @@ const subjectOf = (a: AnalyzeInputArticle) => `article:${a.id}@${a.revision}`;
 const tagged = (attemptTag: string | undefined, step: string) => [attemptTag, step].filter(Boolean).join(":") || undefined;
 
 async function runPrefilter(a: AnalyzeInputArticle, opts: StepOpts): Promise<AnalysisRun["prefilter"]> {
-  const model = await modelFor("prefilter");
+  const model = opts.prefilterCall?.model ?? await modelFor("prefilter");
   checkAnalysisRunning();
   const res = await chatJson({
     model,
-    purpose: "prefilter_article",
+    purpose: opts.prefilterCall?.purpose ?? "prefilter_article",
     subject: subjectOf(a),
-    promptVersion: PROMPT_VERSIONS.prefilter,
-    system: PREFILTER_SYSTEM,
+    promptVersion: opts.prefilterCall?.version ?? PROMPT_VERSIONS.prefilter,
+    system: opts.prefilterCall?.system ?? PREFILTER_SYSTEM,
     user: prefilterUser(a),
     schema: PrefilterSchema,
     temperature: 0,
     maxTokens: 512,
-    attemptTag: opts.attemptTag,
+    attemptTag: opts.prefilterCall?.identity ?? opts.attemptTag,
   });
   // A BLOCK without material to back it counts as UNKNOWN (which goes on).
   const label = res.data.label === "BLOCK" && missingEvidence(a) ? "UNKNOWN" : res.data.label;
-  return { label, reason: res.data.reason, model: res.model, receiptId: res.receiptId, reused: res.reused };
+  return { label, rawLabel: res.data.label, reason: res.data.reason, model: res.model, receiptId: res.receiptId, reused: res.reused };
 }
 
 /** The production prefilter step, exposed separately so SelectBench can preserve partial receipt evidence. */
@@ -275,35 +276,37 @@ async function runScores(
   opts: StepOpts,
   onReceipt?: ReceiptObserver,
 ): Promise<NonNullable<AnalysisRun["scores"]>> {
-  const model = opts.scoreModel ?? (await modelFor("score"));
+  const model = opts.scoreCall?.model ?? opts.scoreModel ?? (await modelFor("score"));
   const call = scoreCall(model);
   const input = buildScoreInput(a);
   const values: number[] = [];
   const receiptIds: number[] = [];
   let reused = true;
+  let reusedCalls = 0, newCalls = 0;
   // One after the other: the second call reuses the provider's cached prompt.
   for (let i = 0; i < SCORE_CALLS; i++) {
     checkAnalysisRunning();
     try {
       const res = await chatJson({
-        model, purpose: "score_article", subject: subjectOf(a), promptVersion: PROMPT_VERSIONS.score, system: SCORE_SYSTEM, user: input,
+        model, purpose: opts.scoreCall?.purpose ?? "score_article", subject: subjectOf(a), promptVersion: opts.scoreCall?.version ?? PROMPT_VERSIONS.score, system: opts.scoreCall?.system ?? SCORE_SYSTEM, user: input,
         schema: ScoreSchema, temperature: call.temperature, maxTokens: call.maxTokens, timeoutMs: call.timeoutMs,
         // Each call is its own paid request; an explicit re-evaluation gets new ones.
-        attemptTag: tagged(opts.attemptTag, `score-${i + 1}`),
+        attemptTag: tagged(opts.scoreCall?.identity ?? opts.attemptTag, `score-${i + 1}`),
       });
       onReceipt?.(res.receiptId);
       values.push(res.data.attentionScore);
       receiptIds.push(res.receiptId);
       reused &&= res.reused;
+      if (res.reused) reusedCalls++; else newCalls++;
     } catch (error) {
       const receiptId = observableReceiptId(error);
       if (receiptId !== null) onReceipt?.(receiptId);
       // The model's content filter declines the material (Zhipu 1301): not scored, so not selected.
-      if (isContentFilter(error)) return { model, threshold, values, receiptIds, reused: false, refused: true };
+      if (isContentFilter(error)) return { model, threshold, values, receiptIds: [...new Set([...receiptIds, ...(receiptId ? [receiptId] : [])])], reused: false, refused: true, reusedCalls, newCalls: newCalls + (receiptId ? 1 : 0) };
       throw error;
     }
   }
-  return { model, threshold, values, receiptIds, reused };
+  return { model, threshold, values, receiptIds, reused, reusedCalls, newCalls };
 }
 
 /** The production score step; its threshold stays case-specific even when an evaluator shares model output. */
@@ -312,7 +315,7 @@ export async function runSelectionScores(
   opts: StepOpts = {},
   onReceipt?: ReceiptObserver,
 ): Promise<AnalysisRun["scores"]> {
-  const threshold = tierThreshold(a.source.tier);
+  const threshold = opts.threshold ?? tierThreshold(a.source.tier);
   return threshold === null ? null : runScores(a, threshold, opts, onReceipt);
 }
 
@@ -443,10 +446,10 @@ export function normalizeAnalysis(run: AnalysisRun) {
   // Selected when the two scores add up to twice the tier threshold; the mean, floored, is the score
   // shown (it never decides a half point on its own).
   const values = run.scores && !run.scores.refused ? run.scores.values : null;
-  const sum = values?.length === SCORE_CALLS ? values.reduce((total, v) => total + v, 0) : null;
-  const score = sum === null ? null : Math.floor(sum / SCORE_CALLS);
   const threshold = run.scores?.threshold ?? null;
-  const selected = relevance === "pass" && sum !== null && threshold !== null && sum >= threshold * SCORE_CALLS;
+  const judged = judgeScores(values, threshold);
+  const score = judged.score;
+  const selected = relevance === "pass" && judged.selected;
   const subjects = run.structure?.subjects ?? [];
   const tags = [...(run.structure?.tags ?? [])];
   for (const s of subjects) {
@@ -522,4 +525,12 @@ export async function analyzeArticle(articleId: string, opts: StepOpts = {}): Pr
   });
   const reused = run.prefilter.reused && (run.scores?.reused ?? true) && (w?.reused ?? true) && (run.structure?.reused ?? true);
   return { analysisId: committed.analysisId, stale: committed.stale, output: out, receiptIds, reused };
+}
+
+/** Threshold judgement shared with evaluation; publishing still requires valid writing. */
+export function judgeScores(values: number[] | null, threshold: number | null) {
+  const sum = values?.length === SCORE_CALLS && values.every((v) => Number.isInteger(v) && v >= 0 && v <= 100)
+    ? values.reduce((total, v) => total + v, 0) : null;
+  return { score: sum === null ? null : Math.floor(sum / SCORE_CALLS), mean: sum === null ? null : sum / SCORE_CALLS,
+    selected: sum !== null && threshold !== null && sum >= threshold * SCORE_CALLS };
 }

@@ -29,7 +29,7 @@ import {
   type DigestEvalReport,
   type DigestPromptSummary,
 } from "./eval-story-digests-core.ts";
-import { evalModels, pmap, positiveInt, usageFor } from "./eval-tools.ts";
+import { evalModels, pmap, positiveInt, usageFor } from "@aihot/backend/evaluation/tools";
 
 const { values } = parseArgs({
   options: {

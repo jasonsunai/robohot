@@ -12,14 +12,17 @@ export interface RepresentativeIdentity {
 export const REPRESENTATIVE_COLUMNS = sql`s.tier AS source_tier, s.config->>'publisherRole' AS publisher_role,
   s.owner_entity_id, f.subject AS fact_subject`;
 
+export const OTHER_REPRESENTATIVE_PRIORITY = 4;
+
 export function representativePriority(row: Partial<RepresentativeIdentity>): number {
   if (row.source_tier === "T1") return 0;
   const owner = entityIdentity(row.owner_entity_id);
   const subjects = row.fact_subject?.split(/[,，、;；+＋&＆/]/u).map((subject) => entityIdentity(subject)) ?? [];
-  if (!owner || subjects.some((subject) => !subject) || !subjects.includes(owner)) return 3;
-  if (row.publisher_role === "organization") return 1;
-  if (row.publisher_role === "person") return 2;
-  return 3;
+  if (!owner || subjects.some((subject) => !subject) || !subjects.includes(owner)) return OTHER_REPRESENTATIVE_PRIORITY;
+  if (row.publisher_role === "company") return 1;
+  if (row.publisher_role === "organization") return 2;
+  if (row.publisher_role === "person") return 3;
+  return OTHER_REPRESENTATIVE_PRIORITY;
 }
 
 export type RepresentativeRow = Partial<RepresentativeIdentity> & {

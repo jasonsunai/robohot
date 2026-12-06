@@ -14,6 +14,7 @@ export const CATEGORY_LABELS = Object.fromEntries(CATEGORIES.map((c) => [c.key, 
 
 const MERGE: Partial<Record<string, string>> = PUBLIC_CATEGORIES.merge;
 const FEED_LABELS: Partial<Record<string, string>> = PUBLIC_CATEGORIES.feedLabels;
+const FEED_LABELS_EN: Partial<Record<string, string>> = PUBLIC_CATEGORIES.feedLabelsEn;
 
 /** The categories the public API, RSS and MCP know: a merged category is published as the one it joins. */
 export type PublicApiCategoryKey = Exclude<CategoryKey, keyof typeof PUBLIC_CATEGORIES.merge>;
@@ -29,6 +30,10 @@ export function toPublicApiCategory(category: string | null): PublicApiCategoryK
 export function feedCategoryLabel(key: PublicApiCategoryKey): string {
   const c: { label: string; feedLabel?: string } = CATEGORIES.find((x) => x.key === key)!;
   return FEED_LABELS[key] ?? c.feedLabel ?? c.label;
+}
+
+export function feedCategoryLabelEn(key: PublicApiCategoryKey): string {
+  return FEED_LABELS_EN[key] ?? key;
 }
 
 export function isCategoryKey(value: unknown): value is CategoryKey {

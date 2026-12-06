@@ -1,3 +1,4 @@
+import { useLocale } from "../../lib/use-locale";
 // Duplicate reports of one news fact. Desktop expands inline; phones use a sheet.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
@@ -10,10 +11,10 @@ import { isReload } from "../../lib/restore";
 import { listPath, filterParams } from "../../lib/seo";
 import { sessionCache } from "../../lib/session-cache";
 
-const reportsUrl = (factId: string, filters: TimelineFilters | undefined) =>
-  listPath(`/api/site/groups/${encodeURIComponent(factId)}/reports`, filters ? filterParams(filters) : {});
+const reportsUrl = (factId: string, filters: TimelineFilters | undefined, english = false) =>
+  listPath(`/api/site/groups/${encodeURIComponent(factId)}/reports`, { ...(filters ? filterParams(filters) : {}), lang: english ? "en" : null });
 
-const labelOf = (group: GroupInfo) => (group.additionalSourceCount > 0 ? `另有 ${group.additionalSourceCount} 家信源报道` : `${group.reportCount} 篇报道`);
+const labelOf = (group: GroupInfo, english = false) => english ? (group.additionalSourceCount > 0 ? `${group.additionalSourceCount} more sources` : `${group.reportCount} reports`) : (group.additionalSourceCount > 0 ? `另有 ${group.additionalSourceCount} 家信源报道` : `${group.reportCount} 篇报道`);
 
 // The groups left open in each history entry, with what they showed (null: still loading): back from an
 // item finds them open again. In memory for back within the app; in session storage for a page the
@@ -84,18 +85,20 @@ function Panel({ open, children }: { open: boolean; children: ReactNode }) {
 }
 
 function LoadState({ loading, error, onRetry, empty }: { loading: boolean; error: boolean; onRetry: () => void; empty: boolean }) {
+  const { locale, english, text: copy, path: localPath, categoryLabel } = useLocale();
   if (loading && empty) return <div className="space-y-2 py-1">{[0, 1].map((i) => <div key={i} className="skeleton h-4" />)}</div>;
-  if (error) return <button type="button" onClick={onRetry} className="min-h-11 py-1 text-[12.5px] text-hot lg:min-h-0">暂时无法加载，点此重试</button>;
+  if (error) return <button type="button" onClick={onRetry} className="min-h-11 py-1 text-[12.5px] text-hot lg:min-h-0">{copy("暂时无法加载，点此重试", "Could not load. Retry")}</button>;
   return null;
 }
 
 /** "另有 N 家信源报道": the other reports of the fact the card stands for, behind a toggle. */
 export function GroupSources({ group, filters, parentId }: { group: GroupInfo; filters?: TimelineFilters; parentId: string }) {
+  const { locale, english, text: copy, path: localPath, categoryLabel } = useLocale();
   const entry = useLocation().key;
-  const key = `${group.factId}|${parentId}`;
+  const key = `${locale}|${group.factId}|${parentId}`;
   const saved = openGroups.peek(entry)?.groups[key];
   const [open, setOpen] = useState(saved !== undefined);
-  const reports = useReports(reportsUrl(group.factId, filters), saved);
+  const reports = useReports(reportsUrl(group.factId, filters, english), saved);
   // Back in this history entry, an open group comes back open and is read once more; so after the browser
   // reloaded the page on back/forward (never on a reader's reload, which asks for a fresh list).
   useEffect(() => {
@@ -121,17 +124,17 @@ export function GroupSources({ group, filters, parentId }: { group: GroupInfo; f
           if (!open && !reports.reports && !reports.loading) void reports.load();
         }}
       >
-        {labelOf(group)}
+        {labelOf(group, english)}
       </Toggle>
       <Panel open={open}>
         <ul className="divide-y divide-line-soft">
           {others.map((r) => (
             <li key={r.id} className="flex items-baseline gap-2 py-1.5 text-[13px]">
               <span className="w-[108px] shrink-0 truncate text-ink-4">{r.source.name}</span>
-              <Link viewTransition to={`/items/${r.id}`} className="min-w-0 flex-1 truncate text-ink-2 hover:text-accent">
+              <Link viewTransition to={localPath(`/items/${r.id}`)} className="min-w-0 flex-1 truncate text-ink-2 hover:text-accent">
                 {r.title}
               </Link>
-              <a href={r.originalUrl} target="_blank" rel="noopener noreferrer" aria-label="打开原文" className="shrink-0 text-ink-4 hover:text-accent">
+              <a href={r.originalUrl} target="_blank" rel="noopener noreferrer" aria-label={copy("打开原文", "View at source")} className="shrink-0 text-ink-4 hover:text-accent">
                 <IconArrowUpRight size={13} />
               </a>
             </li>
@@ -145,6 +148,7 @@ export function GroupSources({ group, filters, parentId }: { group: GroupInfo; f
 
 /** Phones: the same duplicate reports as the desktop expansion. */
 export function GroupButton({ group, filters, parentId }: { group: GroupInfo; filters?: TimelineFilters; parentId: string }) {
+  const { locale, english, text: copy, path: localPath, categoryLabel } = useLocale();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   return (
@@ -161,7 +165,7 @@ export function GroupButton({ group, filters, parentId }: { group: GroupInfo; fi
         aria-haspopup="dialog"
         className="relative z-10 mt-2 flex min-h-11 w-full items-center justify-between rounded-tile bg-bg-sunk px-3 py-2 text-left text-[12.5px] text-ink-4 transition-colors active:bg-bg-muted lg:hidden dark:bg-bg-muted/60 dark:active:bg-bg-muted"
       >
-        {labelOf(group)}
+        {labelOf(group, english)}
         <IconChevronRight size={14} />
       </button>
       {mounted && <GroupSheet open={open} onClose={() => setOpen(false)} group={group} filters={filters} parentId={parentId} />}
@@ -176,24 +180,25 @@ function GroupSheet({ open, onClose, group, filters, parentId }: {
   filters?: TimelineFilters;
   parentId: string;
 }) {
-  const reports = useReports(reportsUrl(group.factId, filters));
+  const { locale, english, text: copy, path: localPath } = useLocale();
+  const reports = useReports(reportsUrl(group.factId, filters, english));
   useEffect(() => {
     if (open && !reports.reports && !reports.loading && !reports.error) void reports.load();
   }, [open]);
   const others = (reports.reports ?? []).filter((r) => r.id !== parentId);
   return (
-    <Sheet open={open} onClose={onClose} title="同一新闻的其他报道">
+    <Sheet open={open} onClose={onClose} title={copy("同一新闻的其他报道", "Other reports on this event")}>
       <div className="px-5">
         <ul className="divide-y divide-line-soft">
           {others.map((r) => (
             <li key={r.id} className="flex items-start gap-2 py-3">
-              <Link viewTransition to={`/items/${r.id}`} className="min-w-0 flex-1 active:opacity-60">
+              <Link viewTransition to={localPath(`/items/${r.id}`)} className="min-w-0 flex-1 active:opacity-60">
                 <span className="block text-[12.5px] text-ink-4">
                   {r.source.name} · <span className="num">{monthDayTime(r.timelineAt)}</span>
                 </span>
                 <span className="mt-0.5 line-clamp-2 text-[15px] leading-[1.5] text-ink-2">{r.title}</span>
               </Link>
-              <a href={r.originalUrl} target="_blank" rel="noopener noreferrer" aria-label="打开原文" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-ink-4 active:bg-bg-sunk">
+              <a href={r.originalUrl} target="_blank" rel="noopener noreferrer" aria-label={copy("打开原文", "View at source")} className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-ink-4 active:bg-bg-sunk">
                 <IconArrowUpRight size={16} />
               </a>
             </li>

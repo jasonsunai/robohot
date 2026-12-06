@@ -1,12 +1,16 @@
 // The single entrance for new material from every channel (collectors, external reports, imports).
 // It owns identity, revisions and the timeline rule, so no entrance can bypass them.
 import { sql, type Db, type Tx } from "../db.ts";
-import { newArticleId, sha256 } from "../lib/ids.ts";
+import { newArticleId, sha256, stableJson } from "../lib/ids.ts";
 import { identityKeyForUrl } from "../lib/url.ts";
 import { collapseWhitespace } from "../lib/text.ts";
+import { decodeHTMLStrict } from "entities";
+import { rebaseTranslation } from "./presentation.ts";
 import { publishArticleTx } from "../publication/publish.ts";
+import { syncEnglishLedger, syncEnglishQuoteCitations } from "../publication/english-ledger.ts";
 import { groupingReset, reconcileMaterialSource } from "./provenance.ts";
 import { emit } from "../modules.ts";
+import { enqueueArticleTranslations } from "../jobs/translation-enqueue.ts";
 
 export interface MediaItem {
   kind: "image" | "video";
@@ -23,7 +27,7 @@ export interface XPostData {
   handle: string;
   avatarUrl?: string | null;
   text: string;
-  quoted?: { authorName: string; handle: string; text: string; url: string; media?: MediaItem[] } | null;
+  quoted?: { authorName: string; handle: string; text: string; url: string; lang?: string | null; media?: MediaItem[] } | null;
   media?: MediaItem[];
   lang?: string | null;
   replyTo?: string | null;
@@ -37,6 +41,8 @@ export interface MaterialInput {
   author?: string | null;
   language?: string | null;
   publishedAt?: Date | null;
+  /** Source precision: YYYY-MM-DD, an ISO timestamp, or null when unknown. */
+  publicationTime?: string | null;
   sourceUpdatedAt?: Date | null;
   excerpt?: string | null;
   bodyHtml?: string | null;
@@ -68,6 +74,7 @@ export interface MaterialResult {
 export const STALE_ON_DISCOVERY_MS = 48 * 3600 * 1000;
 // Source times more than an hour in the future are not trusted.
 export const FUTURE_TOLERANCE_MS = 3600 * 1000;
+const SCHEDULED_AHEAD_MS = 24 * 3600 * 1000;
 
 export interface TimelineDecision {
   publishedAt: Date | null;
@@ -77,9 +84,9 @@ export interface TimelineDecision {
 }
 
 /** The one timeline rule shared by every entrance. */
-export function decideTimeline(claimed: Date | null | undefined, discoveredAt: Date, explicitBackfill?: string | null): TimelineDecision {
+export function decideTimeline(claimed: Date | null | undefined, discoveredAt: Date, explicitBackfill?: string | null, aheadMs = FUTURE_TOLERANCE_MS): TimelineDecision {
   let publishedAt: Date | null = claimed && Number.isFinite(claimed.getTime()) ? claimed : null;
-  if (publishedAt && publishedAt.getTime() > discoveredAt.getTime() + FUTURE_TOLERANCE_MS) publishedAt = null;
+  if (publishedAt && publishedAt.getTime() > discoveredAt.getTime() + aheadMs) publishedAt = null;
   let backfillReason: string | null = null;
   if (explicitBackfill) backfillReason = explicitBackfill;
   else if (!publishedAt) backfillReason = "unknown-publication-time";
@@ -94,17 +101,44 @@ export function decideTimeline(claimed: Date | null | undefined, discoveredAt: D
  * time. Explicit imports stay backfills. The caller holds the article lock and revises the material
  * with this change, so analysis and grouping cannot retain a decision made on an undated input.
  */
-export async function fillPublicationTime(db: Db, articleId: string, claimed: Date | null | undefined): Promise<TimelineDecision | null> {
+export async function fillPublicationTime(db: Db, articleId: string, claimed: Date | null | undefined, publicationTime?: string | null, aheadMs = FUTURE_TOLERANCE_MS): Promise<TimelineDecision | null> {
   if (!claimed || !Number.isFinite(claimed.getTime())) return null;
   const [a] = await db<{ published_at: Date | null; discovered_at: Date; backfill_reason: string | null }[]>`
     SELECT published_at, discovered_at, backfill_reason FROM articles WHERE id = ${articleId}`;
   if (!a || a.published_at) return null;
-  const explicit = a.backfill_reason === "unknown-publication-time" ? null : a.backfill_reason;
-  const next = decideTimeline(claimed, a.discovered_at, explicit);
-  if (!next.publishedAt) return null;
-  await db`UPDATE articles SET published_at = ${next.publishedAt}, published_at_claim = ${claimed},
+  const explicit = a.backfill_reason === "unknown-publication-time" || a.backfill_reason === "stale-on-discovery" ? null : a.backfill_reason;
+  const next = decideTimeline(claimed, a.discovered_at, explicit, aheadMs);
+  if (!next.publishedAt) {
+    await db`UPDATE articles SET published_at_claim = ${claimed},
+      publication_time = CASE WHEN published_at_claim IS DISTINCT FROM ${claimed} THEN ${publicationTime ?? null}
+        ELSE coalesce(${publicationTime ?? null}, publication_time) END
+      WHERE id = ${articleId} AND (published_at_claim IS DISTINCT FROM ${claimed}
+        OR (${publicationTime ?? null}::text IS NOT NULL AND publication_time IS DISTINCT FROM ${publicationTime ?? null}))`;
+    return null;
+  }
+  await db`UPDATE articles SET published_at = ${next.publishedAt}, published_at_claim = ${claimed}, publication_time = ${publicationTime ?? null},
     timeline_at = ${next.timelineAt}, backfill = ${next.backfill}, backfill_reason = ${next.backfillReason} WHERE id = ${articleId}`;
   return next;
+}
+
+/** Fill a plausible scheduled publication once its claimed time approaches. */
+export async function fillScheduledPublications(sourceId: string): Promise<string[]> {
+  const due = await sql<{ id: string }[]>`SELECT id FROM articles WHERE source_id = ${sourceId} AND published_at IS NULL
+    AND published_at_claim > discovered_at + ${FUTURE_TOLERANCE_MS / 1000} * interval '1 second'
+    AND published_at_claim <= discovered_at + ${SCHEDULED_AHEAD_MS / 1000} * interval '1 second'
+    AND published_at_claim <= now() + ${FUTURE_TOLERANCE_MS / 1000} * interval '1 second'`;
+  const filled: string[] = [];
+  for (const { id } of due) {
+    await sql.begin(async (tx) => {
+      const [a] = await tx<{ title: string; body_text: string | null; excerpt: string | null; published_at_claim: Date | null; publication_time: string | null }[]>`
+        SELECT title, body_text, excerpt, published_at_claim, publication_time FROM articles WHERE id = ${id} AND published_at IS NULL FOR UPDATE`;
+      if (!a?.published_at_claim || a.published_at_claim.getTime() > Date.now() + FUTURE_TOLERANCE_MS) return;
+      if (!(await fillPublicationTime(tx, id, a.published_at_claim, a.publication_time, SCHEDULED_AHEAD_MS))) return;
+      await reviseMaterial(tx, id, { set: sql`title = title`, hash: contentHash({ title: a.title, bodyText: a.body_text, excerpt: a.excerpt }), title: a.title, bodyText: a.body_text });
+      filled.push(id);
+    });
+  }
+  return filled;
 }
 
 /**
@@ -130,11 +164,14 @@ const LOST = "\uFFFD";
  * few characters at random on every load, so no two loads of its articles are the same text.
  */
 function sameBarringLoss(a: string | null | undefined, b: string | null | undefined): boolean {
-  const chars = (s: string | null | undefined) => Array.from(collapseWhitespace(s ?? "").replace(/\uFFFD+/g, LOST));
+  const chars = (s: string | null | undefined) => Array.from(collapseWhitespace(decodeHTMLStrict((s ?? "").replace(/&amp;/g, "&"))).replace(/\uFFFD+/g, LOST));
   const x = chars(a);
   const y = chars(b);
   return x.length === y.length && x.every((c, i) => c === y[i] || c === LOST || y[i] === LOST);
 }
+
+/** Listing counters can change without changing the underlying report. */
+const maskTrailingCounts = (s: string | null | undefined) => s?.replace(/(?:\s*\p{L}+[:：]\s*\d[\d,]*){2,}\s*$/u, (run) => run.replace(/\d[\d,]*/g, "#"));
 
 export function identityKeyFor(m: MaterialInput): string {
   if (m.identityKey) return m.identityKey;
@@ -155,8 +192,8 @@ export async function upsertMaterial(m: MaterialInput, db: Db = sql): Promise<Ma
 }
 
 async function lockMaterial(db: Db, identityKey: string) {
-  const [existing] = await db<{ id: string; source_id: string; revision: number; content_hash: string | null; backfill: boolean; published_at: Date | null; title: string; body_text: string | null; excerpt: string | null; participation_mode: string }[]>`
-    SELECT a.id, a.source_id, a.revision, a.content_hash, a.backfill, a.published_at, a.title, a.body_text, a.excerpt, s.participation_mode
+  const [existing] = await db<{ id: string; source_id: string; revision: number; content_hash: string | null; backfill: boolean; published_at: Date | null; publication_time: string | null; title: string; body_text: string | null; excerpt: string | null; x_post: XPostData | null; participation_mode: string }[]>`
+    SELECT a.id, a.source_id, a.revision, a.content_hash, a.backfill, a.published_at, a.publication_time, a.title, a.body_text, a.excerpt, a.x_post, s.participation_mode
     FROM articles a JOIN sources s ON s.id = a.source_id WHERE a.identity_key = ${identityKey} FOR UPDATE OF a`;
   return existing;
 }
@@ -179,11 +216,11 @@ async function upsertIn(db: Db, m: MaterialInput): Promise<MaterialResult> {
     const newId = m.id ?? newArticleId();
     const hash = contentHash({ title, bodyText: m.bodyText, excerpt: m.excerpt });
     const [inserted] = await db<{ id: string }[]>`
-      INSERT INTO articles (id, source_id, identity_key, url, title, author, language, published_at, published_at_claim,
+      INSERT INTO articles (id, source_id, identity_key, url, title, author, language, published_at, published_at_claim, publication_time,
         discovered_at, source_updated_at, timeline_at, backfill, backfill_reason, revision, content_hash, excerpt,
         body_text, body_html, body_status, media, x_post, raw)
       VALUES (${newId}, ${m.sourceId}, ${identityKey}, ${m.url}, ${title}, ${m.author ?? null}, ${m.language ?? null},
-        ${t.publishedAt}, ${m.publishedAt ?? null}, ${discoveredAt}, ${m.sourceUpdatedAt ?? null}, ${t.timelineAt},
+        ${t.publishedAt}, ${m.publishedAt ?? null}, ${m.publishedAt ? m.publicationTime ?? null : null}, ${discoveredAt}, ${m.sourceUpdatedAt ?? null}, ${t.timelineAt},
         ${t.backfill}, ${t.backfillReason}, 1, ${hash}, ${m.excerpt ?? null}, ${m.bodyText ?? null}, ${m.bodyHtml ?? null},
         ${m.bodyStatus ?? (m.bodyText ? "ok" : "pending")}, ${db.json((m.media ?? []) as never)},
         ${m.xPost ? db.json(m.xPost as never) : null}, ${m.raw === undefined ? null : db.json(m.raw as never)})
@@ -218,12 +255,44 @@ async function upsertIn(db: Db, m: MaterialInput): Promise<MaterialResult> {
   if (existing!.source_id !== m.sourceId) {
     return unchanged;
   }
-  const time = existing!.published_at ? null : await fillPublicationTime(db, existing!.id, m.publishedAt);
+  if (m.publicationTime && m.publishedAt && existing!.published_at?.getTime() === m.publishedAt.getTime()
+      && (!existing!.publication_time || (existing!.publication_time.length === 10 && m.publicationTime.length > 10))) {
+    await db`UPDATE articles SET publication_time = ${m.publicationTime} WHERE id = ${existing!.id}`;
+  }
+  const time = existing!.published_at ? null : await fillPublicationTime(db, existing!.id, m.publishedAt, m.publicationTime);
   // What the row will hold after this report: a listing without body keeps the stored (extracted) body.
   const bodyText = m.bodyText ?? existing!.body_text;
   const excerpt = m.excerpt ?? existing!.excerpt;
   const next = contentHash({ title, bodyText, excerpt });
-  if (!time && existing!.content_hash === next) return unchanged;
+  const oldQuote = existing!.x_post?.quoted ?? null;
+  const newQuote = m.xPost?.quoted ?? null;
+  const quoteChanged = !!m.xPost && JSON.stringify([oldQuote?.url, oldQuote?.text, oldQuote?.lang])
+    !== JSON.stringify([newQuote?.url, newQuote?.text, newQuote?.lang]);
+  const syncQuoteRefs = async () => {
+    const seen = new Set<string>();
+    for (const quote of [oldQuote, newQuote]) {
+      const tweetId = quote && /\/status\/(\d+)/.exec(quote.url)?.[1];
+      if (!tweetId || !quote?.text) continue;
+      const key = `${tweetId}\u0001${quote.text}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      await syncEnglishQuoteCitations(db as Tx, tweetId, quote.text, existing!.id);
+    }
+  };
+  const updateQuoteOnly = async () => {
+    if (!quoteChanged) return;
+    await db`UPDATE articles SET x_post = ${db.json(m.xPost as never)}, updated_at = now() WHERE id = ${existing!.id}`;
+    if ((await db`SELECT 1 FROM publications WHERE article_id = ${existing!.id}`).length) {
+      await syncEnglishLedger(db as Tx, existing!.id);
+      await syncQuoteRefs();
+      await emit("articleChanged", { id: existing!.id, kind: "body", reason: "quoted post changed" }, db);
+    }
+  };
+  if (!time && existing!.content_hash === next) {
+    await updateQuoteOnly();
+    await updatePresentation(db, existing!.id, { html: m.bodyHtml, media: m.media });
+    return unchanged;
+  }
   if (!time && existing!.content_hash === null) {
     // Imported history carries no hash of this form (its collectors normalised differently): the
     // first report here records the baseline instead of a revision, so an import does not send
@@ -232,6 +301,7 @@ async function upsertIn(db: Db, m: MaterialInput): Promise<MaterialResult> {
     await db`UPDATE articles SET content_hash = ${next}, excerpt = coalesce(excerpt, ${m.excerpt ?? null}) WHERE id = ${existing!.id}`;
     await db`INSERT INTO article_revisions (article_id, revision, content_hash, title, body_text)
              VALUES (${existing!.id}, ${existing!.revision}, ${next}, ${title}, ${bodyText}) ON CONFLICT DO NOTHING`;
+    await updateQuoteOnly();
     return unchanged;
   }
   // A version this article already had is no new material (listings that alternate between two
@@ -239,9 +309,16 @@ async function upsertIn(db: Db, m: MaterialInput): Promise<MaterialResult> {
   // already. Any earlier version counts, however long ago: a rotation with many variants would
   // otherwise start over, and a real edit reverted later is rare and loses nothing.
   const [seen] = await db`SELECT 1 FROM article_revisions WHERE article_id = ${existing!.id} AND content_hash = ${next} LIMIT 1`;
-  if (!time && seen) return unchanged;
+  if (!time && seen) {
+    await updateQuoteOnly();
+    return unchanged;
+  }
   // Nor is the stored version with other characters lost in transit, or with them restored.
-  if (!time && sameBarringLoss(existing!.title, title) && sameBarringLoss(existing!.body_text, bodyText) && sameBarringLoss(existing!.excerpt, excerpt)) return unchanged;
+  if (!time && sameBarringLoss(existing!.title, title) && sameBarringLoss(existing!.body_text, bodyText)
+    && (sameBarringLoss(existing!.excerpt, excerpt) || sameBarringLoss(maskTrailingCounts(existing!.excerpt), maskTrailingCounts(excerpt)))) {
+    await updateQuoteOnly();
+    return unchanged;
+  }
 
   const media = m.media ? sql.json(m.media as never) : null;
   await reviseMaterial(db, existing!.id, {
@@ -253,7 +330,39 @@ async function upsertIn(db: Db, m: MaterialInput): Promise<MaterialResult> {
       x_post = coalesce(${m.xPost ? sql.json(m.xPost as never) : null}, x_post)`,
     hash: next, title, bodyText,
   });
+  if (quoteChanged) await syncQuoteRefs();
   return { articleId: existing!.id, created: false, revised: true, backfill: time?.backfill ?? existing!.backfill };
+}
+
+/** Update display-only changes under the material lock without buying a new semantic revision. */
+export async function updatePresentation(db: Db, articleId: string, next: { html?: string | null; media?: MediaItem[]; bodyTranslationPriority?: number }): Promise<boolean> {
+  const [a] = await db<{ revision: number; body_html: string | null; media: MediaItem[] }[]>`
+    SELECT revision, body_html, media FROM articles WHERE id = ${articleId} FOR UPDATE`;
+  if (!a) return false;
+  const html = next.html ?? a.body_html;
+  const media = next.media ?? a.media;
+  if (html === a.body_html && stableJson(media) === stableJson(a.media)) return false;
+  if (html !== a.body_html) {
+    const translations = await db<{ lang: string; body_html: string }[]>`
+      SELECT lang, body_html FROM translations WHERE article_id = ${articleId} AND revision = ${a.revision}
+        AND origin = 'model' AND body_html IS NOT NULL FOR UPDATE`;
+    for (const tr of translations) {
+      const rebased = rebaseTranslation(a.body_html ?? "", html ?? "", tr.body_html);
+      await db`UPDATE translations SET body_html = ${rebased} WHERE article_id = ${articleId} AND lang = ${tr.lang}`;
+    }
+  }
+  await db`UPDATE articles SET body_html = ${html}, media = ${db.json(media as never)}, updated_at = now() WHERE id = ${articleId}`;
+  if ((await db`SELECT 1 FROM publications WHERE article_id = ${articleId}`).length) {
+    await syncEnglishLedger(db as Tx, articleId);
+    if (!a.body_html && html) {
+      await db`UPDATE translation_attempts SET outcome = 'partial', reason = NULL, attempts = 0, updated_at = now()
+        WHERE article_id = ${articleId} AND task_kind = 'body' AND revision = ${a.revision} AND outcome = 'skipped'
+          AND reason IN ('no body to translate', 'no text to translate', 'no translatable text')`;
+      await enqueueArticleTranslations(db as Tx, articleId, true, next.bodyTranslationPriority);
+    }
+    await emit("articleChanged", { id: articleId, kind: "body", reason: "body presentation" }, db);
+  }
+  return true;
 }
 
 /**

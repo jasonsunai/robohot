@@ -50,6 +50,7 @@ export default function ModelsAdmin({ loaderData: m }: Route.ComponentProps) {
                 <span className="inline-flex flex-wrap items-center gap-2">
                   {c.label}
                   <span className="font-mono text-[12px] font-normal text-ink-3 [overflow-wrap:anywhere]">{c.current.model}</span>
+                  {c.current.invalid && <p className="text-hot">配置的模型 {c.current.invalid} 不存在，当前使用 {c.current.model}</p>}
                   <Badge tone={c.current.source === "admin" ? "accent" : "muted"}>{SOURCE_LABEL[c.current.source]}</Badge>
                 </span>
               }

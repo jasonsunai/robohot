@@ -1,3 +1,4 @@
+import { useLocale } from "../../lib/use-locale";
 // An article body as the server sent it (sanitised HTML, in the first HTML response), enhanced after
 // hydration: code blocks get a head with the language and a copy button and are coloured on demand,
 // and pictures that are not links open in the viewer, stepping through the body's pictures.
@@ -13,7 +14,7 @@ function zoomable(root: HTMLElement): HTMLImageElement[] {
   return [...root.querySelectorAll<HTMLImageElement>("img")].filter(canZoom);
 }
 
-function enhanceCode(root: HTMLElement): () => void {
+function enhanceCode(root: HTMLElement, english = false): () => void {
   const blocks = [...root.querySelectorAll<HTMLPreElement>("pre")].filter((pre) => pre.textContent?.trim());
   if (!blocks.length) return () => {};
   let disposed = false;
@@ -51,12 +52,12 @@ function enhanceCode(root: HTMLElement): () => void {
     const head = document.createElement("div");
     head.className = "code-block-head";
     const label = document.createElement("span");
-    label.textContent = "代码";
+    label.textContent = english ? "Code" : "代码";
     const button = document.createElement("button");
     button.type = "button";
     button.className = "code-block-copy";
-    button.textContent = "复制";
-    button.setAttribute("aria-label", "复制代码");
+    button.textContent = english ? "Copy" : "复制";
+    button.setAttribute("aria-label", english ? "Copy code" : "复制代码");
     button.addEventListener("click", async () => {
       let ok = true;
       try {
@@ -65,11 +66,11 @@ function enhanceCode(root: HTMLElement): () => void {
         ok = false;
       }
       button.dataset.status = ok ? "copied" : "error";
-      button.textContent = ok ? "已复制" : "请手动复制";
+      button.textContent = english ? (ok ? "Copied" : "Copy manually") : (ok ? "已复制" : "请手动复制");
       const timer = setTimeout(() => {
         timers.delete(timer);
         button.dataset.status = "";
-        button.textContent = "复制";
+        button.textContent = english ? "Copy" : "复制";
       }, ok ? 1800 : 2400);
       timers.add(timer);
     });
@@ -100,13 +101,14 @@ function enhanceCode(root: HTMLElement): () => void {
 }
 
 export function ArticleBody({ html }: { html: string }) {
+  const { english } = useLocale();
   const ref = useRef<HTMLDivElement>(null);
   const [images, setImages] = useState<LightboxImage[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    const cleanCode = enhanceCode(root);
+    const cleanCode = enhanceCode(root, english);
     const mark = (img: HTMLImageElement) => {
       if (canZoom(img)) {
         img.classList.add("zoomable");
@@ -146,7 +148,7 @@ export function ArticleBody({ html }: { html: string }) {
       root.removeEventListener("click", showImage);
       root.removeEventListener("keydown", onKeyDown);
     };
-  }, [html]);
+  }, [html, english]);
   return (
     <>
       <div ref={ref} className="prose" dangerouslySetInnerHTML={{ __html: html }} />

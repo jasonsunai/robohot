@@ -2,6 +2,7 @@
 // eligibility and parent-page filters as the card they open under.
 import type { CategoryKey, ChannelKey } from "@aihot/contracts/taxonomy";
 import type { GroupReportsResponse } from "@aihot/contracts/site";
+import { englishItemStates } from "./localizations.ts";
 import { sql } from "../db.ts";
 import { categoryCondition, channelCondition, tagCondition } from "./items.ts";
 import { evidenceCondition, listedCondition } from "./scope.ts";
@@ -9,6 +10,7 @@ import { publicSourceName } from "./rules.ts";
 
 export interface GroupReportsQuery {
   factPublicId: string;
+  lang?: "en" | "zh-CN";
   channel: ChannelKey;
   category: CategoryKey | null;
   tag: string | null;
@@ -27,12 +29,14 @@ export async function loadGroupReports(q: GroupReportsQuery, now = new Date()): 
       ${channelCondition(q.channel)} ${categoryCondition(q.category)} ${tagCondition(q.tag)}
     ORDER BY p.timeline_at DESC, p.article_id ASC
     LIMIT ${MAX_REPORTS}`;
-  if (members.length === 0) return null;
+  const english = q.lang === "en" ? await englishItemStates(members.map(member => member.id), now) : null;
+  const available = members.filter(member => !english || english.get(member.id)?.status === "ready");
+  if (available.length === 0) return null;
   return {
     factId: q.factPublicId,
-    reports: members.map((m) => ({
+    reports: available.map((m) => ({
       id: m.id,
-      title: m.title,
+      title: (() => { const state = english?.get(m.id); return state?.status === "ready" ? state.copy.title : m.title; })(),
       source: { name: publicSourceName(m.source_name) },
       timelineAt: m.timeline_at.toISOString(),
       originalUrl: m.url,

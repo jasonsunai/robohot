@@ -44,7 +44,7 @@ async function article(): Promise<string> {
     sourceId: SOURCE, url: `https://example.com/${T}-${n}`, title: `Test ${n}`, bodyText: BODY, bodyHtml: `<p>${BODY}</p>`, bodyStatus: "ok", via: "fetch", publishedAt: new Date(),
   });
   await sql`INSERT INTO analyses (article_id, input_revision, origin, relevance, category, title_zh, summary_zh, reason_zh, score, selected)
-            VALUES (${articleId}, 1, 'rule', 'pass', 'ai-models', ${`标题${n}-${T}`}, ${`SUMMARY-${n}-${T}`}, '理由', 90, true)`;
+            VALUES (${articleId}, 1, 'rule', 'pass', 'robo-models', ${`标题${n}-${T}`}, ${`SUMMARY-${n}-${T}`}, '理由', 90, true)`;
   return articleId;
 }
 
@@ -299,8 +299,8 @@ test("item pages follow one rule: unsummarised editorial items keep one, hot_sig
   const page = await get(`/api/site/items/${plain}`);
   assert.equal(page.status, 200, "an unsummarised editorial item keeps its page");
   const detail = JSON.parse(page.body) as { summary: string | null; indexable: boolean; markdownAvailable: boolean };
-  assert.deepEqual([detail.summary, detail.indexable, detail.markdownAvailable], [null, false, true], "noindex, with its body for export");
-  assert.equal((await get(`/items/${plain}/markdown`)).status, 200);
+  assert.deepEqual([detail.summary, detail.indexable, detail.markdownAvailable], [null, false, false], "unselected material has no body to export");
+  assert.equal((await get(`/items/${plain}/markdown`)).status, 404);
   assert.equal((await get(`/api/site/items/${signal}`)).status, 404, "hot_signal material has no page");
   assert.equal((await get(`/items/${signal}/markdown`)).status, 404);
 
@@ -548,4 +548,39 @@ test("a correction between snapshot pages arrives through changes after the fixe
   assert.deepEqual(JSON.parse(changes.body).changes.map((change: { op: string; item: { id: string; title: string } }) =>
     ({ op: change.op, id: change.item.id, title: change.item.title })), [{ op: 'upsert', id, title }],
   'the client applies the correction once after finishing the original snapshot');
+});
+
+test("old cursors return current selected copy and remove cancelled selection", async () => {
+  const start = JSON.parse((await get('/api/v1/selected/snapshot?limit=1000')).body).cursor;
+  const id = await article();
+  await publishArticle(id, released());
+  await overrideFields(id, { fields: { title: `Corrected ${T}` }, version: 0, reason: 'verified title' }, 'test');
+  const replay = JSON.parse((await get(`/api/v1/selected/changes?cursor=${encodeURIComponent(start)}&limit=100`)).body);
+  const own = replay.changes.filter((entry: { item?: { id: string } }) => entry.item?.id === id);
+  assert.ok(own.length >= 2);
+  assert.ok(own.every((entry: { item: { title: string } }) => entry.item.title === `Corrected ${T}`));
+  await sql`UPDATE articles SET selection_adds_value=false WHERE id=${id}`;
+  await publishArticle(id);
+  const cancelled = JSON.parse((await get(`/api/v1/selected/changes?cursor=${encodeURIComponent(start)}&limit=100`)).body);
+  assert.ok(cancelled.changes.some((entry: { id?: string; op: string }) => entry.id === id && entry.op === 'remove'));
+  assert.ok(!cancelled.changes.some((entry: { item?: { id: string } }) => entry.item?.id === id));
+});
+
+test("a corrected report updates derived event copy and preserves manual event titles", async () => {
+  const id = await article();
+  const publicId = await storyFor(id);
+  await publishArticle(id, released());
+  await sql`UPDATE analyses SET output=${sql.json({ fact: { subject: 'Robot', action: 'lifts', object: 'payload', evidence: 'Corrected payload', conditions: [null, { quote: 'Under laboratory conditions' }] } })} WHERE article_id=${id}`;
+  await overrideFields(id, { fields: { title: `Corrected event ${T}` }, version: 0, reason: 'verified event' }, 'test');
+  const [row] = await sql`SELECT f.title AS fact, st.title AS story, f.subject, f.action, f.object, f.conditions, fa.evidence FROM facts f JOIN stories st ON st.id=f.story_id JOIN fact_articles fa ON fa.fact_id=f.id WHERE st.public_id=${publicId}`;
+  assert.equal(row!.fact, `Corrected event ${T}`.slice(0,60));
+  assert.equal(row!.story, `Corrected event ${T}`);
+  assert.deepEqual([row!.subject, row!.action, row!.object, row!.conditions, row!.evidence],
+    ['Robot', 'lifts', 'payload', 'Under laboratory conditions', 'Corrected payload\nUnder laboratory conditions']);
+  await sql`UPDATE stories SET origin='manual', title='Editorial title' WHERE public_id=${publicId}`;
+  await sql`UPDATE analyses SET output='{}'::jsonb WHERE article_id=${id}`;
+  await overrideFields(id, { fields: { title: `Second correction ${T}` }, version: 1, reason: 'verified again' }, 'test');
+  assert.equal((await sql`SELECT title FROM stories WHERE public_id=${publicId}`)[0]!.title, 'Editorial title');
+  const [cleared] = await sql`SELECT f.subject, f.conditions, fa.evidence FROM facts f JOIN fact_articles fa ON fa.fact_id=f.id WHERE fa.article_id=${id}`;
+  assert.deepEqual([cleared!.subject, cleared!.conditions, cleared!.evidence], [null, null, null]);
 });

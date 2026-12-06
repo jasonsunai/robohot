@@ -1,9 +1,10 @@
+import { useLocale } from "../lib/use-locale";
 import { Fragment, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { IntentLink } from "../components/ui/IntentLink";
 import { Link, useLoaderData } from "react-router";
 import type { SiteContact, SiteStats } from "@aihot/contracts/site";
-import { ABOUT, POLICY, REPORTS, SITE, subjectAfter } from "@aihot/site";
-import { apiGet, cachedPage } from "../lib/api.server";
+import { ABOUT_EN, ABOUT, POLICY, REPORTS, SITE, subjectAfter } from "@aihot/site";
+import { apiGet, cachedPage, uncachedPage } from "../lib/api.server";
 import { pageReuse } from "../lib/page-reuse";
 import { organizationLd, pageMeta } from "../lib/seo";
 import { Kicker } from "../components/ui/Kicker";
@@ -12,6 +13,7 @@ import { IconArrowRight } from "../components/icons";
 import { SignalRiver, type RiverSource } from "../features/about/SignalRiver";
 import { PhoneBar } from "../components/shell/PhoneBar";
 import type { Screen } from "../components/shell/screens";
+import type { Route } from "./+types/about";
 
 export const handle: Screen = { tab: "me", name: "关于" };
 export { pageHeaders as headers } from "../lib/api.server";
@@ -22,11 +24,13 @@ export async function loader({ request }: { request: Request }) {
     apiGet<SiteContact>("/api/site/contact", { signal: request.signal }).catch(() => null),
     apiGet<SiteStats>("/api/site/stats", { signal: request.signal }).catch(() => null),
   ]);
-  return cachedPage(300, { contact, stats });
+  const englishPublic = process.env.ENGLISH_PUBLIC_ENABLED === "true";
+  return englishPublic ? uncachedPage({ contact, stats, englishPublic }) : cachedPage(300, { contact, stats, englishPublic });
 }
 
-export function meta() {
-  return pageMeta({ title: "关于", description: ABOUT.description, path: "/about", image: "/og/pages/about.png", jsonLd: organizationLd() });
+export function meta({ loaderData }: Route.MetaArgs) {
+  return pageMeta({ title: "关于", description: ABOUT.description, path: "/about", image: "/og/pages/about.png", jsonLd: organizationLd(),
+    alternates: loaderData?.englishPublic ? { zh: "/about", en: "/en/about" } : undefined });
 }
 
 const NO_SOURCES: RiverSource[] = [];
@@ -37,7 +41,8 @@ function figure(n: number): { value: string; unit: string } {
 }
 
 function Figure({ n, unit }: { n: number; unit: string }) {
-  const f = figure(n);
+  const { english } = useLocale();
+  const f = english ? { value: n.toLocaleString("en-US"), unit: "" } : figure(n);
   return (
     <div className="flex items-baseline gap-1.5">
       <span className="num text-[30px] font-black leading-none tracking-[-0.03em] text-ink xl:text-[36px]">{f.value}</span>
@@ -134,7 +139,10 @@ function QrCard({ src, kind, title, note }: { src: string; kind: string; title: 
  * The optional maker block (ABOUT.maker): a greeting on the left, the contact codes that are set on the
  * right. Without the contact settings (the api did not answer) the codes stay out, as the figures do.
  */
-function Maker({ maker, contact }: { maker: NonNullable<typeof ABOUT.maker>; contact: SiteContact | null }) {
+function Maker({ maker: chineseMaker, contact }: { maker: NonNullable<typeof ABOUT.maker>; contact: SiteContact | null }) {
+  const { english, text: ui, path: localPath } = useLocale();
+  const maker = english ? { ...chineseMaker, greeting: ABOUT_EN.maker.greeting,
+    wechat: chineseMaker.wechat ? { ...chineseMaker.wechat, ...ABOUT_EN.maker.wechat } : null } : chineseMaker;
   const codes = [
     contact?.wechatQr && maker.wechat ? <QrCard key="wechat" src={contact.wechatQr} kind={maker.wechat.kind} title={maker.wechat.title} note={maker.wechat.note} /> : null,
     contact?.feishuQr && maker.feishu ? <QrCard key="feishu" src={contact.feishuQr} kind={maker.feishu.kind} title={maker.feishu.title} note={maker.feishu.note} /> : null,
@@ -142,11 +150,11 @@ function Maker({ maker, contact }: { maker: NonNullable<typeof ABOUT.maker>; con
   return (
     <section aria-labelledby="maker" className="mt-20 grid gap-10 xl:mt-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
       <div>
-        <Kicker>做这个站的人</Kicker>
+        <Kicker>{ui("做这个站的人", "The person behind the site")}</Kicker>
         <h2 id="maker" className="mt-4 flex items-center gap-3.5 text-[26px] font-black leading-[1.3] tracking-[-0.02em] text-ink xl:gap-4 xl:text-[34px]">
           {contact?.makerAvatar && <MakerFace src={contact.makerAvatar} />}
           <span>
-            嗨，我是 <span className="whitespace-nowrap text-accent">{maker.name}</span>
+            {ui("嗨，我是 ", "Hi, I’m ")}<span className="whitespace-nowrap text-accent">{maker.name}</span>
           </span>
         </h2>
         <div className="mt-5 space-y-4 text-[15.5px] leading-[1.9] text-ink-2 xl:text-[16.5px]">
@@ -154,21 +162,21 @@ function Maker({ maker, contact }: { maker: NonNullable<typeof ABOUT.maker>; con
             <p key={line}>{line}</p>
           ))}
           <p className="text-ink-3">
-            它一直在改，改了什么都写在
-            <Link viewTransition to="/changelog" className="text-accent hover:underline">
-              更新日志
+            {ui("它一直在改，改了什么都写在", "Follow changes in the ")}
+            <Link viewTransition to={localPath("/changelog")} className="text-accent hover:underline">
+              {ui("更新日志", "changelog")}
             </Link>
-            里；有想法、遇到问题，去
-            <Link viewTransition to="/feedback" className="text-accent hover:underline">
-              反馈页
+            {ui("里；有想法、遇到问题，去", ", and share ideas or issues on the ")}
+            <Link viewTransition to={localPath("/feedback")} className="text-accent hover:underline">
+              {ui("反馈页", "feedback page")}
             </Link>
-            告诉我。
+            {ui("告诉我。", ".")}
           </p>
         </div>
       </div>
       {codes.length > 0 && (
         <div className="grid content-start gap-3">
-          <h3 className="text-[15px] font-semibold text-ink">如果觉得有点用，欢迎加入</h3>
+          <h3 className="text-[15px] font-semibold text-ink">{ui("如果觉得有点用，欢迎加入", "Join the community")}</h3>
           {codes}
         </div>
       )}
@@ -178,10 +186,11 @@ function Maker({ maker, contact }: { maker: NonNullable<typeof ABOUT.maker>; con
 
 /** The latest 精选 under the river's paper; it moves on each time an item reaches the paper. */
 function Latest({ item, className = "" }: { item: SiteStats["latest"][number] | undefined; className?: string }) {
+  const { path: localPath, text: ui } = useLocale();
   if (!item) return null;
   return (
-    <IntentLink viewTransition to={`/items/${item.id}`} className={`group block ${className}`}>
-      <span className="text-[11px] font-semibold tracking-[0.2em] text-accent">最近精选</span>
+    <IntentLink viewTransition to={localPath(`/items/${item.id}`)} className={`group block ${className}`}>
+      <span className="text-[11px] font-semibold tracking-[0.2em] text-accent">{ui("最近精选", "Latest featured")}</span>
       <span key={item.id} className="animate-fade-up mt-1.5 block">
         <span className="line-clamp-2 text-[13.5px] font-semibold leading-[1.55] text-ink transition-colors group-hover:text-accent">{item.title}</span>
         <span className="mt-1 block truncate text-[12px] text-ink-4">{item.source}</span>
@@ -191,12 +200,17 @@ function Latest({ item, className = "" }: { item: SiteStats["latest"][number] | 
 }
 
 export default function AboutPage() {
+  const { english, text: ui, path: localPath } = useLocale();
   const { contact, stats } = useLoaderData<typeof loader>();
+  const about = english ? { ...ABOUT, ...ABOUT_EN, copyright: [ABOUT_EN.copyright + " ", "."] } : ABOUT;
   const [focus, setFocus] = useState<number | null>(null);
   const [at, setAt] = useState(0);
   const shown = useRef(0);
   const sources = useMemo(() => stats?.sampleSources ?? NO_SOURCES, [stats]);
-  const stages = useMemo(() => stagesOf(stats), [stats]);
+  const stages = useMemo(() => english ? ABOUT_EN.steps.map((step, i) => ({ no: `0${i + 1}`,
+    title: step.title, text: step.text, figure: stats ? <Figure n={[stats.sources, stats.items, stats.selected, stats.dailies][i]!} unit={["sources", "updates", "selected reports", "daily editions"][i]!} /> : null,
+    note: i === 3 ? "Subscribe through RSS, API or MCP" : null,
+  })) : stagesOf(stats), [stats, english]);
   const latest = stats?.latest ?? [];
   // A pulse reaches the paper every second or so; the headline under it changes at most every 2.8s.
   const onArrive = useCallback(() => {
@@ -208,42 +222,42 @@ export default function AboutPage() {
 
   return (
     <div className="mx-auto max-w-[var(--page-max-reading)] pb-14 lg:pt-3">
-      <PhoneBar back={{ to: "/more", label: "我的" }} title={`关于 ${SITE.name}`} />
+      <PhoneBar back={{ to: localPath("/more"), label: ui("我的", "My") }} title={ui(`关于 ${SITE.name}`, `About ${SITE.name}`)} />
       <header className="grid items-end gap-8 pt-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:pt-0">
         <div>
-          <Kicker>{ABOUT.kicker}</Kicker>
+          <Kicker>{about.kicker}</Kicker>
           <h1 data-page-title="" className="mt-5 text-[34px] font-black leading-[1.18] tracking-[-0.03em] text-ink [text-wrap:balance] sm:text-[46px] xl:text-[56px] 2xl:text-[64px]">
-            {ABOUT.headline[0]}
+            {about.headline[0]}
             <br />
-            <span className="text-accent">{ABOUT.headline[1]}</span>
+            <span className="text-accent">{about.headline[1]}</span>
           </h1>
           <p className="mt-5 max-w-[36em] text-[15.5px] leading-[1.85] text-ink-3 xl:text-[17px]">
-            {ABOUT.lead.split("{sources}").map((part, i) => (
+            {about.lead.split("{sources}").map((part, i) => (
               <Fragment key={i}>
-                {i > 0 && (stats ? <>{" "}<span className="num font-semibold text-ink">{stats.sources}</span>{" "}</> : ABOUT.sourcesFallback)}
+                {i > 0 && (stats ? <>{" "}<span className="num font-semibold text-ink">{stats.sources}</span>{" "}</> : about.sourcesFallback)}
                 {part}
               </Fragment>
             ))}
           </p>
         </div>
         <div className="flex flex-wrap gap-3 lg:pb-2">
-          <IntentLink to="/" className={buttonClass("primary", "lg")}>
-            看今天的精选 <IconArrowRight size={15} />
+          <IntentLink to={localPath("/")} className={buttonClass("primary", "lg")}>
+            {ui("看今天的精选", "Read featured updates")} <IconArrowRight size={15} />
           </IntentLink>
-          <IntentLink to="/daily" className={buttonClass("secondary", "lg")}>
-            读最新日报
+          <IntentLink to={localPath("/daily")} className={buttonClass("secondary", "lg")}>
+            {ui("读最新日报", "Read the latest daily edition")}
           </IntentLink>
         </div>
       </header>
 
       <section aria-labelledby="how" className="mt-10 xl:mt-14">
         <h2 id="how" className="sr-only">
-          {`${SITE.name} 怎么工作`}
+          {english ? "How it works" : `${SITE.name} 怎么工作`}
         </h2>
         <SignalRiver sources={sources} focus={focus} onArrive={onArrive} className="h-[230px] sm:h-[300px] lg:h-[360px] 2xl:h-[420px]">
           <Latest item={latest[at]} className="absolute left-[75%] top-[calc(42%+42px)] hidden w-[25%] px-6 lg:block" />
         </SignalRiver>
-        <p className="sr-only">{`示意图：每条线是一个信源；线汇成一束束，代表同一件事的多篇报道；经过精选的闸门，只有少数几束通过，${subjectAfter("汇入每天的", "日报")}。`}</p>
+        <p className="sr-only">{english ? "Diagram: source streams merge into events, pass through selection, and become the daily edition." : `示意图：每条线是一个信源；线汇成一束束，代表同一件事的多篇报道；经过精选的闸门，只有少数几束通过，${subjectAfter("汇入每天的", "日报")}。`}</p>
         <Latest item={latest[at]} className="mt-2 border-t border-line pt-4 lg:hidden" />
         <ol className="mt-4 grid grid-cols-1 border-t border-line-strong sm:grid-cols-2 lg:mt-0 lg:grid-cols-4">
           {stages.map((s, i) => (
@@ -271,26 +285,26 @@ export default function AboutPage() {
       {ABOUT.maker && <Maker maker={ABOUT.maker} contact={contact} />}
 
       <p className="mt-16 well rounded-card px-5 py-4 text-[13px] leading-[1.85] text-ink-3">
-        {ABOUT.copyright[0]}
-        <Link viewTransition to="/feedback" className="text-accent hover:underline">
-          反馈页
+        {about.copyright[0]}
+        <Link viewTransition to={localPath("/feedback")} className="text-accent hover:underline">
+          {ui("反馈页", "feedback page")}
         </Link>
-        {ABOUT.copyright[1]}
+        {about.copyright[1]}
       </p>
 
       <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-[12.5px] text-ink-4">
-        <span>{SITE.footerNote}</span>
+        <span>{ui(SITE.footerNote, "Free to read. No account required.")}</span>
         <nav className="flex gap-5" aria-label="规则与隐私">
           <Link
             viewTransition
-            id={ABOUT.termsAnchor ?? undefined}
-            to="/terms"
+            id={about.termsAnchor ?? undefined}
+            to={localPath("/terms")}
             className="transition-colors hover:text-accent"
           >
-            {POLICY.terms.name}
+            {ui(POLICY.terms.name, "Terms of use")}
           </Link>
-          <Link viewTransition to="/privacy" className="transition-colors hover:text-accent">
-            隐私说明
+          <Link viewTransition to={localPath("/privacy")} className="transition-colors hover:text-accent">
+            {ui("隐私说明", "Privacy notice")}
           </Link>
         </nav>
       </footer>

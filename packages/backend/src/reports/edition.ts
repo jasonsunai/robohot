@@ -10,7 +10,7 @@ import { addDays } from "@aihot/contracts/time";
 import { CATEGORIES } from "@aihot/industry/taxonomy";
 import { sql } from "../db.ts";
 import { currentSignals } from "../events/hot.ts";
-import { pickRepresentative, representativePriority, REPRESENTATIVE_COLUMNS, type RepresentativeIdentity } from "../publication/representative.ts";
+import { pickRepresentative, representativePriority, REPRESENTATIVE_COLUMNS, OTHER_REPRESENTATIVE_PRIORITY, type RepresentativeIdentity } from "../publication/representative.ts";
 import { factSources } from "../publication/coverage.ts";
 import { evidenceCondition, listedCondition, ownFactEvidenceCondition } from "../publication/scope.ts";
 
@@ -76,7 +76,7 @@ export interface EditionEntry {
   /** For an entry without an event of its own (a roundup): the events it mentions. */
   mentions: Set<number>;
   sourceIds: Set<string>;
-  /** Representative priority: 0 for T1, 1–2 for verified official accounts and people. */
+  /** Representative priority: 0 for T1, 1–3 for verified companies, institutions and people. */
   authority: number;
   importance: number;
   /** The earlier issue's entry for this event, when there was one. */
@@ -131,7 +131,7 @@ function reportEntry(r: ReportRow): ReportEntry {
   return {
     itemId: r.id, factId: r.fact_public_id, storyPublicId: r.story_public_id, title: r.title, summary: r.summary ?? "",
     sourceName: r.source_name, sourceUrl: r.url, sourceId: r.source_id, firstParty: r.first_party,
-    role: roleOf(r.source_kind, representativePriority(r) < 3), score: r.score, publishedAt: r.timeline_at.toISOString(),
+    role: roleOf(r.source_kind, representativePriority(r) < OTHER_REPRESENTATIVE_PRIORITY), score: r.score, publishedAt: r.timeline_at.toISOString(),
   };
 }
 
@@ -164,7 +164,7 @@ export async function candidates(start: Date, end: Date): Promise<Candidate[]> {
  * authoritative) in the reports' current public wording, ranked by how the dailies treated it (lead,
  * highlight, the days it was carried), its coverage and its best score. Reports withdrawn since drop out.
  */
-export async function periodEntries(startDate: string, endDate: string): Promise<{ entries: Candidate[]; issues: number }> {
+export async function periodEntries(startDate: string, endDate: string): Promise<{ entries: Candidate[]; issues: number; hasEntries: boolean }> {
   const issues = await sql<{ key: string; content: Record<string, any> }[]>`
     SELECT key, content FROM reports WHERE kind = 'daily' AND key >= ${startDate} AND key <= ${endDate} ORDER BY key`;
   const carried = issues.flatMap((issue) => (issue.content.sections ?? []).flatMap((s: any) => (s.items ?? []).filter((it: any) => it.itemId).map((it: any) => ({
@@ -174,7 +174,7 @@ export async function periodEntries(startDate: string, endDate: string): Promise
     lead: issue.content.leadItemId === it.itemId,
     highlight: (issue.content.highlights ?? []).includes(it.itemId),
   }))));
-  if (carried.length === 0) return { entries: [], issues: issues.length };
+  if (carried.length === 0) return { entries: [], issues: issues.length, hasEntries: false };
   const rows = await sql<ReportRow[]>`
     SELECT ${REPORT_FIELDS}
     FROM publications p JOIN sources s ON s.id = p.source_id
@@ -194,7 +194,7 @@ export async function periodEntries(startDate: string, endDate: string): Promise
     return { candidate: { ...reportEntry(main), category: main.category, factKey: factKeyOf(main) }, rank };
   });
   ranked.sort((a, b) => b.rank - a.rank || a.candidate.itemId.localeCompare(b.candidate.itemId));
-  return { entries: ranked.map((r) => r.candidate), issues: issues.length };
+  return { entries: ranked.map((r) => r.candidate), issues: issues.length, hasEntries: true };
 }
 
 /** Every report an issue cites: its entries, what is listed under them, its flashes. */
@@ -268,7 +268,7 @@ async function missedFacts(start: Date, end: Date): Promise<Array<{ key: string;
     WHERE fa.fact_id = ANY(${found.map((f) => f.fact_id)}::bigint[]) AND ${evidenceCondition()} AND ${listedCondition(end)}
       AND s.participation_mode = 'editorial' AND s.tier <> 'EXCLUDE_MP' AND NOT p.backfill AND p.timeline_at < ${end}`;
   return [...groupBy(rows, factKeyOf)]
-    .filter(([, members]) => members.some((r) => representativePriority(r) < 3))
+    .filter(([, members]) => members.some((r) => representativePriority(r) < OTHER_REPRESENTATIVE_PRIORITY))
     .map(([key, members]) => ({ key, rows: members }));
 }
 
@@ -357,7 +357,7 @@ export async function dailyEdition(date: string, start: Date, end: Date): Promis
       importance: importance({
         score,
         participants: storyId === null ? sourceIds.size : participants.get(storyId) ?? sourceIds.size,
-        official: fs.some((f) => f.rows.some((r) => representativePriority(r) < 3)),
+        official: fs.some((f) => f.rows.some((r) => representativePriority(r) < OTHER_REPRESENTATIVE_PRIORITY)),
         followUp: !!previous,
       }),
     };
@@ -393,7 +393,7 @@ export function arrangeDaily(entries: EditionEntry[]): { main: EditionEntry[]; f
     const related = [...(e.entry.related ?? []), ...roundups.flatMap((r) => [asRelated(r.entry), ...(r.entry.related ?? [])])];
     return { ...e, sourceIds, entry: { ...e.entry, sources: sourceIds.size, related } };
   });
-  const earned = (e: EditionEntry) => !e.previous || (e.authority < 3 && !COMMENTARY.has(e.category ?? "")) || e.entry.sources >= FOLLOW_UP_SOURCES;
+  const earned = (e: EditionEntry) => !e.previous || (e.authority < OTHER_REPRESENTATIVE_PRIORITY && !COMMENTARY.has(e.category ?? "")) || e.entry.sources >= FOLLOW_UP_SOURCES;
   // A day of nothing but follow-ups still has entries in full.
   const full = live.some(earned) ? earned : () => true;
   const main: EditionEntry[] = [];

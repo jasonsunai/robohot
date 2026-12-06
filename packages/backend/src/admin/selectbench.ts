@@ -34,7 +34,7 @@ export async function importSelectBenchRun(report: unknown, label: string, actor
   if (!names.length) throw new Error("report has no model summaries");
   const meta = r.meta ?? {};
   const id = `sb-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex")}`;
-  const summary = Object.fromEntries(names.map((m) => [m, { ...models[m]!.summary, sweep: models[m]!.sweep ?? [] }]));
+  const summary = Object.fromEntries(names.map((m) => [m, { ...models[m]!.summary, evaluatorVersion: meta.evaluatorVersion ?? null, sweep: models[m]!.sweep ?? [] }]));
   const sampleSize = Number(meta.n ?? (models[names[0]!]!.summary as { n?: number }).n ?? 0);
   await sql.begin(async (tx) => {
     await tx`

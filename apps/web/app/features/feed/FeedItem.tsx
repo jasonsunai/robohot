@@ -1,3 +1,4 @@
+import { useLocale } from "../../lib/use-locale";
 // One report in a feed. Desktop (≥ 961px): a white card beside the time rail. Phones: a compact row with
 // the time in the source line, the bookmark at hand, the reason in one line and duplicate reports
 // behind one button that opens a sheet. One markup, two presentations.
@@ -28,9 +29,10 @@ export interface FeedItemProps {
 }
 
 export const FeedItem = memo(function FeedItem({ item, group, filters, read = false, onOpen, showTags = false, at }: FeedItemProps) {
+  const { locale, english, text: copy, path: localPath, categoryLabel } = useLocale();
   const isX = item.channel === "x" && !!item.x;
   const open = () => {
-    rememberPreview(item);
+    rememberPreview(item, locale);
     onOpen?.(item.id);
   };
   const showSources = !!group && (group.additionalSourceCount > 0 || group.reportCount > 1);
@@ -65,14 +67,14 @@ export const FeedItem = memo(function FeedItem({ item, group, filters, read = fa
 
       {isX ? (
         item.summary ? <p className={`mt-1.5 whitespace-pre-line text-[15px] leading-[1.75] line-clamp-5 lg:mt-2 lg:line-clamp-4 ${read ? "text-ink-4" : "text-ink"}`}>
-          <IntentLink viewTransition to={`/items/${item.id}`} onClick={open} className="after:absolute after:inset-0 after:content-['']">
+          <IntentLink viewTransition to={localPath(`/items/${item.id}`)} onClick={open} className="after:absolute after:inset-0 after:content-['']">
             {item.summary}
           </IntentLink>
-        </p> : <IntentLink viewTransition to={`/items/${item.id}`} onClick={open} aria-label={`查看 ${item.x!.authorName} 的帖子`} className="absolute inset-0" />
+        </p> : <IntentLink viewTransition to={localPath(`/items/${item.id}`)} onClick={open} aria-label={copy(`查看 ${item.x!.authorName} 的帖子`, `View post by ${item.x!.authorName}`)} className="absolute inset-0" />
       ) : (
         <>
           <h3 className={`mt-1.5 line-clamp-2 text-[17px] font-[650] leading-[1.5] lg:mt-2 lg:line-clamp-none lg:leading-[1.55] ${read ? "text-ink-4" : "text-ink"}`}>
-            <IntentLink viewTransition to={`/items/${item.id}`} onClick={open} className="after:absolute after:inset-0 after:content-['']">
+            <IntentLink viewTransition to={localPath(`/items/${item.id}`)} onClick={open} className="after:absolute after:inset-0 after:content-['']">
               {item.title}
             </IntentLink>
           </h3>
@@ -86,12 +88,12 @@ export const FeedItem = memo(function FeedItem({ item, group, filters, read = fa
       {(tags.length > 0 || (showTags && item.category)) && (
         <div className="relative z-10 mt-2 hidden flex-wrap gap-x-2.5 gap-y-1 text-[12px] text-ink-4 lg:flex">
           {showTags && item.category && (
-            <Link to={`/all?category=${item.category}`} className="hover:text-accent">
-              {CATEGORY_LABELS[item.category]}
+            <Link to={localPath(`/all?category=${item.category}`)} className="hover:text-accent">
+              {categoryLabel(item.category)}
             </Link>
           )}
           {tags.map((t) => (
-            <Link key={t} to={`/all?tag=${encodeURIComponent(t)}`} className="hover:text-accent">
+            <Link key={t} to={localPath(`/all?tag=${encodeURIComponent(t)}`)} className="hover:text-accent">
               #{t}
             </Link>
           ))}
@@ -100,8 +102,8 @@ export const FeedItem = memo(function FeedItem({ item, group, filters, read = fa
 
       {item.sameEvent && (
         <p className="relative z-10 mt-2 line-clamp-1 text-[12.5px] text-ink-4">
-          同一新闻，精选展示
-          <Link viewTransition to={`/items/${item.sameEvent.id}`} className="text-ink-3 transition-colors hover:text-accent">
+          {copy("同一新闻，精选展示", "Same event, featured report: ")}
+          <Link viewTransition to={localPath(`/items/${item.sameEvent.id}`)} className="text-ink-3 transition-colors hover:text-accent">
             《{item.sameEvent.title}》
           </Link>
         </p>
@@ -114,7 +116,7 @@ export const FeedItem = memo(function FeedItem({ item, group, filters, read = fa
 
       {item.reason && (
         <div className="mt-1 lg:mt-3 lg:border-t lg:border-line-soft lg:pt-3">
-          <p className="line-clamp-1 text-[13px] leading-[1.65] text-note lg:line-clamp-none lg:leading-[1.75]">{`${ITEM_COPY.reasonLabel}：`}{item.reason}</p>
+          <p className="line-clamp-1 text-[13px] leading-[1.65] text-note lg:line-clamp-none lg:leading-[1.75]">{copy(`${ITEM_COPY.reasonLabel}：`, "Why it matters: ")}{item.reason}</p>
         </div>
       )}
 

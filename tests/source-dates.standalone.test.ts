@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readable } from "@aihot/backend/content/extract";
-import { parseLooseDate } from "@aihot/backend/sources/dates";
+import { describePublicationTime, parseLooseDate, readRelativeDate, sourcePublicationTime } from "@aihot/backend/sources/dates";
 
 const iso = (v: string, offset?: string) => parseLooseDate(v, offset)?.toISOString() ?? null;
 
@@ -34,6 +34,51 @@ test("a date that carries its zone keeps it", () => {
 test("no date at all is null", () => {
   assert.equal(iso(""), null);
   assert.equal(iso("yesterday"), null);
+});
+
+test("dates with an at separator and abbreviated months retain their time", () => {
+  assert.equal(iso("2026-09-26 at 10:30"), "2026-09-26T02:30:00.000Z");
+  assert.equal(iso("Sep 26, 2026 at 10:30"), "2026-09-26T02:30:00.000Z");
+  assert.equal(iso("Sept. 26, 2026"), "2026-09-25T16:00:00.000Z");
+  assert.equal(iso("Feb. 30, 2026"), null);
+});
+
+test("relative dates preserve hours and use the source timezone for calendar days", () => {
+  const now = new Date("2026-09-26T01:30:00Z");
+  assert.equal(readRelativeDate("47小时前", now)?.toISOString(), "2026-09-24T02:30:00.000Z");
+  assert.equal(readRelativeDate("2天前", now)?.toISOString(), "2026-09-23T16:00:00.000Z");
+  assert.equal(readRelativeDate("作者·今天 15:46", now)?.toISOString(), "2026-09-26T07:46:00.000Z");
+  assert.equal(readRelativeDate("16h ago", now)?.toISOString(), "2026-09-25T09:30:00.000Z");
+  assert.equal(readRelativeDate("两天前开业的店", now), null);
+  assert.equal(readRelativeDate("今天 25:00", now), null);
+});
+
+test("publication precision distinguishes a calendar day, an exact time, and unknown history", () => {
+  const day = parseLooseDate("2026-09-26")!;
+  const timed = parseLooseDate("2026-09-26 10:30")!;
+  assert.equal(sourcePublicationTime("2026-09-26", day), "2026-09-26");
+  assert.equal(sourcePublicationTime("2026-09-26 10:30", timed), timed.toISOString());
+  assert.match(describePublicationTime(day, "2026-09-26"), /原文仅有日期/);
+  assert.match(describePublicationTime(day, null), /原始精度未知/);
+  assert.equal(describePublicationTime(null, null), "未知");
+});
+
+test("news dates with a tight comma or dotted month are read across host zones", () => {
+  const zone = process.env.TZ;
+  try {
+    for (const tz of ["UTC", "Asia/Shanghai", "America/New_York"]) {
+      process.env.TZ = tz;
+      assert.equal(iso("September 20,2026"), "2026-09-19T16:00:00.000Z", tz);
+      assert.equal(iso("18 Aug. 2026"), "2026-08-17T16:00:00.000Z", tz);
+      assert.equal(iso("11 Feb. 2026", "+00:00"), "2026-02-11T00:00:00.000Z", tz);
+      assert.equal(iso("30 Feb. 2026"), null, tz);
+      assert.equal(iso("January 2026"), null, tz);
+      assert.equal(iso("05.20.26"), null, tz);
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
 });
 
 test("English wall-clock dates are not shifted by the host's daylight-saving gap", () => {

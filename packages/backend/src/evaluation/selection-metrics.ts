@@ -24,8 +24,15 @@ function round(value: number): number {
  * Gold "either" cases are excluded from both denominators, but their failures remain observable.
  */
 export function selectionMetrics(cases: SelectionMetricCase[]) {
-  let tp = 0, fp = 0, fn = 0, tn = 0;
-  let decisiveGold = 0, either = 0, errors = 0, decisiveErrors = 0, eitherErrors = 0;
+  let tp = 0,
+    fp = 0,
+    fn = 0,
+    tn = 0;
+  let decisiveGold = 0,
+    either = 0,
+    errors = 0,
+    decisiveErrors = 0,
+    eitherErrors = 0;
   let goldSelect = 0;
 
   for (const row of cases) {
@@ -83,12 +90,16 @@ export function selectionMetrics(cases: SelectionMetricCase[]) {
 }
 
 export function selectionThresholdMetrics(cases: SelectionThresholdCase[], threshold: number) {
-  const metrics = selectionMetrics(cases.map((row) => ({
-    gold: row.gold,
-    decision: row.available
-      ? (row.relevance === "pass" && row.score !== null && row.score >= threshold ? "select" : "reject")
-      : null,
-  })));
+  const metrics = selectionMetrics(
+    cases.map((row) => ({
+      gold: row.gold,
+      decision: row.available
+        ? row.relevance === "pass" && row.score !== null && row.score >= threshold
+          ? "select"
+          : "reject"
+        : null,
+    })),
+  );
   return {
     t: threshold,
     acc: metrics.accuracy,

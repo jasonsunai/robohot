@@ -16,7 +16,12 @@ const TOKEN = /\{\{(>\s*)?([A-Za-z][\w.-]*)\s*\}\}/g;
 
 const files = new Map<string, string>();
 
-function raw(name: string): string {
+function raw(name: string, overrides?: Record<string, string>): string {
+  if (!/^[A-Za-z][\w.-]*$/.test(name)) throw new Error("invalid prompt name");
+  if (overrides) {
+    if (!(name in overrides)) throw new Error(`prompt bundle missing ${name}`);
+    return overrides[name]!;
+  }
   let text = files.get(name);
   if (text === undefined) {
     text = readFileSync(path.join(DIR, `${name}.md`), "utf8");
@@ -26,11 +31,11 @@ function raw(name: string): string {
 }
 
 /** `text` with its includes expanded, and the names of every file it read. */
-function expandText(text: string, seen: string[]): { text: string; used: string[] } {
+function expandText(text: string, seen: string[], overrides?: Record<string, string>): { text: string; used: string[] } {
   const used: string[] = [];
   const expanded = text.replace(TOKEN, (token, include: string | undefined, key: string) => {
     if (!include) return token;
-    const inner = expand(key, seen);
+    const inner = expand(key, seen, overrides);
     used.push(...inner.used);
     return inner.text;
   });
@@ -38,9 +43,9 @@ function expandText(text: string, seen: string[]): { text: string; used: string[
 }
 
 /** The file with its includes expanded, and the names of every file it read. */
-function expand(name: string, seen: string[] = []): { text: string; used: string[] } {
+function expand(name: string, seen: string[] = [], overrides?: Record<string, string>): { text: string; used: string[] } {
   if (seen.includes(name)) throw new Error(`prompt include cycle: ${[...seen, name].join(" → ")}`);
-  const inner = expandText(raw(name), [...seen, name]);
+  const inner = expandText(raw(name, overrides), [...seen, name], overrides);
   return { text: inner.text, used: [name, ...inner.used] };
 }
 
@@ -54,8 +59,8 @@ function fill(name: string, text: string, values: Record<string, string>): strin
 }
 
 /** A prompt with its values filled in. */
-export function promptText(name: string, values: Record<string, string> = {}): string {
-  return fill(name, expand(name).text, values);
+export function promptText(name: string, values: Record<string, string> = {}, overrides?: Record<string, string>): string {
+  return fill(name, expand(name, [], overrides).text, values);
 }
 
 /** Wording given as text instead of a pack file, rendered like one; `label` names it in errors. */
@@ -69,4 +74,15 @@ export function promptVersion(...names: string[]): string {
   const hash = createHash("sha256");
   for (const n of used) hash.update(`${n}\n${raw(n)}\n`);
   return `${names.join("+")}@${hash.digest("hex").slice(0, 10)}`;
+}
+
+/** Raw files actually consumed by a root; an override bundle is closed, never reads live dependencies. */
+export function promptBundle(name: string): Record<string, string> {
+  return Object.fromEntries([...new Set(expand(name).used)].sort().map((key) => [key, raw(key)]));
+}
+export function bundleVersion(name: string, bundle: Record<string, string>): string {
+  const used = [...new Set(expand(name, [], bundle).used)].sort();
+  const hash = createHash("sha256");
+  for (const key of used) hash.update(`${key}\n${raw(key, bundle)}\n`);
+  return `${name}@${hash.digest("hex").slice(0, 10)}`;
 }

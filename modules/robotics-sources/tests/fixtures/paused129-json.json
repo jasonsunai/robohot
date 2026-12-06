@@ -1,0 +1,140 @@
+{
+  "dex-robot": {
+    "provenance": {
+      "url": "https://service.dex-robot.com/api/getArticleList",
+      "responseSnapshot": ".data/paused-129/dex-robot/discovered-api.txt"
+    },
+    "item": {
+      "id": "7808eda95e441cff",
+      "title": "灵巧智能x星际硅途达成战略合作，发布TriUMI-TriVLA联合体系",
+      "time": "2026-08-18 14:57:09"
+    },
+    "expected": {
+      "title": "灵巧智能x星际硅途达成战略合作，发布TriUMI-TriVLA联合体系",
+      "url": "https://dex-robot.com/newsInfo/detail/7808eda95e441cff",
+      "publishedAt": "2026-08-18T06:57:09.000Z"
+    }
+  },
+  "pal-robotics": {
+    "provenance": {
+      "url": "https://pal-robotics.com/wp-json/wp/v2/posts?per_page=30&_fields=id,date,date_gmt,link,title",
+      "responseSnapshot": ".data/paused-129/pal-robotics/wp-posts.json"
+    },
+    "item": {
+      "id": 90368,
+      "date": "2026-09-16T10:48:17",
+      "date_gmt": "2026-09-16T08:48:17",
+      "link": "https://pal-robotics.com/blog/beyond-rfid-why-warehouse-inventory-still-needs-validation/",
+      "title": {
+        "rendered": "Beyond RFID: why warehouse inventory still needs validation"
+      }
+    },
+    "expected": {
+      "title": "Beyond RFID: why warehouse inventory still needs validation",
+      "url": "https://pal-robotics.com/blog/beyond-rfid-why-warehouse-inventory-still-needs-validation",
+      "publishedAt": "2026-09-16T08:48:17.000Z"
+    }
+  },
+  "agilex": {
+    "provenance": {
+      "url": "https://www.agilex.ai/api/news/list?ps=30",
+      "responseSnapshot": ".data/paused-129/agilex/extra-58efa739627486a0.txt"
+    },
+    "item": {
+      "_id": "6accaf530e51cea781bd7ed0",
+      "isPublished": true,
+      "created_at": 1791799123333,
+      "updated_at": 1791799967430,
+      "title": "Mobile ALOHA 是什么？双臂移动机器人如何通过遥操作学习任务？"
+    },
+    "expected": {
+      "title": "Mobile ALOHA 是什么？双臂移动机器人如何通过遥操作学习任务？",
+      "url": "https://agilex.ai/news/6accaf530e51cea781bd7ed0",
+      "publishedAt": "2026-10-12T09:58:43.333Z"
+    }
+  },
+  "maniformer": {
+    "provenance": {
+      "url": "https://www.maniformer.net/api/news?pageNum=1&pageSize=100",
+      "responseSnapshot": ".data/paused-129/maniformer/extra-46394e8162fce68c.txt"
+    },
+    "item": {
+      "id": 29,
+      "title": "觅蜂科技亮相工博会，MEgo荣获“福布斯中国·新智奖”",
+      "created_at": "2026-10-12 08:00:00",
+      "updated_at": "2026-10-14 14:49:58"
+    },
+    "expected": {
+      "title": "觅蜂科技亮相工博会，MEgo荣获“福布斯中国·新智奖”",
+      "url": "https://maniformer.net/news/29",
+      "publishedAt": "2026-10-12T00:00:00.000Z"
+    }
+  },
+  "qingyun-robot": {
+    "provenance": {
+      "url": "https://www.qingyun-robot.com/api/website/queryNewsListPage?pageNum=1&pageSize=8&newsType=News",
+      "responseSnapshot": ".data/paused-129/qingyun-robot/extra-a31b31da6eef9d97.txt"
+    },
+    "item": {
+      "id": 109,
+      "newsUrl": "https://mp.weixin.qq.com/s/uwWrFRYLf0gFQdVNg4oP1w",
+      "title": "重磅战略合作｜清宝机器人携手罗莱智家，开启连锁零售具身智能新范式",
+      "newsDate": "2026-07-15",
+      "creationDate": "2026-07-18T10:38:05"
+    },
+    "expected": {
+      "title": "重磅战略合作｜清宝机器人携手罗莱智家，开启连锁零售具身智能新范式",
+      "url": "https://mp.weixin.qq.com/s/uwWrFRYLf0gFQdVNg4oP1w",
+      "publishedAt": "2026-07-15T00:00:00.000Z"
+    }
+  },
+  "sevnce": {
+    "provenance": {
+      "url": "https://sevnce.com/control/WebControlNews/list?pageSize=8&pageNum=1",
+      "responseSnapshot": ".data/paused-129/sevnce/extra-83f6210b10f63262.txt"
+    },
+    "item": {
+      "newsId": 15312,
+      "name": "元域智巡｜行业首个面向工业场景的机器人应用级具身智能平台全新发布",
+      "issueDate": "2026-09-30 17:22",
+      "link": "http://mp.weixin.qq.com/s?__biz=MzA3NDg1MzkzNw==&mid=2650514852&idx=1&sn=197b2aaca50e9780659d4f73cb1c216c&scene=19#wechat_redirect"
+    },
+    "expected": {
+      "title": "元域智巡｜行业首个面向工业场景的机器人应用级具身智能平台全新发布",
+      "url": "https://mp.weixin.qq.com/s?__biz=MzA3NDg1MzkzNw%3D%3D&mid=2650514852&idx=1&sn=197b2aaca50e9780659d4f73cb1c216c",
+      "publishedAt": "2026-09-30T09:22:00.000Z"
+    }
+  },
+  "robbyant": {
+    "provenance": {
+      "url": "https://site.robbyant.com/api/blogs?lang=zh&limit=12",
+      "responseSnapshot": ".data/paused-129/robbyant/extra-26340b1cde08907a.txt"
+    },
+    "item": {
+      "id": "d6a16422f5bd4903b96e1ff3edfafce4",
+      "blogId": "94a277e50a524c408bb3f1692e6d5628",
+      "title": "从零开始预训练，行业首个具身原生世界动作模型 LingBot-VA 2.0 正式发布",
+      "postTime": "2026-07-10T00:00:00.000Z",
+      "gmtCreate": "2026-07-16T02:43:04.000Z"
+    },
+    "expected": {
+      "title": "从零开始预训练，行业首个具身原生世界动作模型 LingBot-VA 2.0 正式发布",
+      "url": "https://robbyant.com/blog/94a277e50a524c408bb3f1692e6d5628",
+      "publishedAt": "2026-07-10T00:00:00.000Z"
+    }
+  },
+  "vbot": {
+    "item": {
+      "Id": 50,
+      "Title": "Vbot + OpenClaw，首个开箱即用的活体“大龙虾”",
+      "CreateTime": "2026-02-19 11:57:40",
+      "CreateTimeG": "2026.02.19",
+      "UpdateTime": "2026-04-22 19:54:43"
+    },
+    "expected": {
+      "title": "Vbot + OpenClaw，首个开箱即用的活体“大龙虾”",
+      "url": "https://vbot.cn/News/info/50",
+      "publishedAt": "2026-02-19T03:57:40.000Z"
+    }
+  }
+}

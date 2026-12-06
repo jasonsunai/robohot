@@ -43,6 +43,20 @@ export async function apiGet<T>(path: string, init?: { signal?: AbortSignal; hea
   }
 }
 
+/** A 404 means the alternate language is not ready. Other errors must not create a false SEO answer. */
+export async function apiOptional<T>(path: string, signal?: AbortSignal): Promise<T | null> {
+  try {
+    return await apiGet<T>(path, { signal });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function apiExists(path: string, signal?: AbortSignal): Promise<boolean> {
+  return (await apiOptional<unknown>(path, signal)) !== null;
+}
+
 /**
  * Maps API failures to route responses: real 404s, the permanent redirect of a merged page (`merged`
  * gives the page of the id it was merged into), the search-busy page, otherwise 503.
@@ -89,6 +103,11 @@ export function cachedPage<T extends object>(seconds: number, value: T, upstream
     { ...value, expiresAt: left(browserDeadline) > 0 ? browserDeadline * 1000 : 0 },
     { headers: left(deadline) > 0 ? { ...edgeTtl(left(deadline)), "X-Accel-Expires": `@${deadline}` } : { "Cache-Control": "no-cache", "X-Accel-Expires": "0" } },
   );
+}
+
+/** Current language availability can change with a withdrawal or licence edit. */
+export function uncachedPage<T extends object>(value: T) {
+  return data({ ...value, expiresAt: 0 }, { headers: { "Cache-Control": "no-store", "X-Accel-Expires": "0" } });
 }
 
 /** The `headers` export of a page whose loader returns `cachedPage`. */

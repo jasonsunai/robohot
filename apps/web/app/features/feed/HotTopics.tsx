@@ -1,3 +1,4 @@
+import { useLocale } from "../../lib/use-locale";
 import { Link } from "react-router";
 import type { HotStripEntry } from "@aihot/contracts/site";
 import { IconArrowRight, IconMinus, IconTrendDown, IconTrendUp } from "../../components/icons";
@@ -12,11 +13,12 @@ function hrefOf(e: HotStripEntry): string {
 
 /** Where the heat is heading, as a small arrow (a "新" mark for a story new to the ranking). */
 function TrendMark({ trend }: { trend: HotStripEntry["trend"] }) {
-  if (trend === "up") return <IconTrendUp size={14} strokeWidth={2.2} className="text-hot" aria-label="热度上升" />;
-  if (trend === "down") return <IconTrendDown size={14} strokeWidth={2.2} className="text-ink-4" aria-label="热度回落" />;
-  if (trend === "new") return <span className="rounded-full bg-accent-soft px-1.5 text-[10.5px] font-semibold leading-4 text-accent">新</span>;
+  const { locale, english, text: copy, path: localPath, categoryLabel } = useLocale();
+  if (trend === "up") return <IconTrendUp size={14} strokeWidth={2.2} className="text-hot" aria-label={copy("热度上升", "Rising")} />;
+  if (trend === "down") return <IconTrendDown size={14} strokeWidth={2.2} className="text-ink-4" aria-label={copy("热度回落", "Falling")} />;
+  if (trend === "new") return <span className="rounded-full bg-accent-soft px-1.5 text-[10.5px] font-semibold leading-4 text-accent">{copy("新", "New")}</span>;
   if (trend === "unknown") return null; // sources behind on collection: no comparison to show
-  return <IconMinus size={14} strokeWidth={2.2} className="text-ink-4" aria-label="热度持平" />;
+  return <IconMinus size={14} strokeWidth={2.2} className="text-ink-4" aria-label={copy("热度持平", "Steady")} />;
 }
 
 /**
@@ -26,6 +28,7 @@ function TrendMark({ trend }: { trend: HotStripEntry["trend"] }) {
  * the feed starts on the first screen.
  */
 export function HotTopics({ entries }: { entries: HotStripEntry[] }) {
+  const { locale, english, text: copy, path: localPath, categoryLabel } = useLocale();
   if (entries.length === 0) return null;
   return (
     <section
@@ -38,35 +41,44 @@ export function HotTopics({ entries }: { entries: HotStripEntry[] }) {
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-hot opacity-40" />
             <span className="relative inline-flex size-2 rounded-full bg-hot" />
           </span>
-          当前热点
+          {copy("当前热点", "Trending now")}
         </h2>
-        <Link to="/hot" className="group -my-2 -mr-1.5 inline-flex h-10 items-center gap-1 px-1.5 text-[12.5px] text-ink-3 transition-colors hover:text-accent lg:my-0 lg:mr-0 lg:h-auto lg:px-0">
-          完整榜单 <IconArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+        <Link to={localPath("/hot")} className="group -my-2 -mr-1.5 inline-flex h-10 items-center gap-1 px-1.5 text-[12.5px] text-ink-3 transition-colors hover:text-accent lg:my-0 lg:mr-0 lg:h-auto lg:px-0">
+          {copy("完整榜单", "Full ranking")} <IconArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
         </Link>
       </div>
       <ol>
-        {entries.slice(0, 5).map((e, i) => (
-          <li key={e.rank} className={i >= 3 ? "max-sm:hidden" : undefined}>
-            <Link viewTransition
-              to={hrefOf(e)}
-              className="group -mx-2 grid min-h-10 sm:min-h-0 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-tile px-2 py-1.5 transition-colors hover:bg-bg-sunk/70 active:bg-bg-sunk sm:grid-cols-[20px_minmax(0,1fr)_120px_64px_20px] sm:gap-x-4 sm:py-2 dark:hover:bg-bg-muted/40"
-            >
-              <span className={`num text-center leading-none ${RANK_COLOR[i] ?? "text-[14px] font-bold text-rank-rest"}`}>{e.rank}</span>
-              <span className="line-clamp-1 min-w-0 text-[14.5px] font-semibold leading-[1.5] text-ink transition-colors group-hover:text-accent lg:text-[14px]">{e.title}</span>
+        {entries.slice(0, 5).map((e, i) => {
+          const rowClass = "group -mx-2 grid min-h-10 sm:min-h-0 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-tile px-2 py-1.5 sm:grid-cols-[20px_minmax(0,1fr)_120px_64px_20px] sm:gap-x-4 sm:py-2";
+          const content = (
+            <>
+              <span className={`num text-center leading-none ${RANK_COLOR[e.rank - 1] ?? "text-[14px] font-bold text-rank-rest"}`}>{e.rank}</span>
+              <span title={e.translationPending ? e.title : undefined} className={`line-clamp-1 min-w-0 text-[14.5px] font-semibold leading-[1.5] lg:text-[14px] ${e.translationPending ? "text-ink-4" : "text-ink transition-colors group-hover:text-accent"}`}>{e.translationPending ? copy("英文翻译待完成", "Translation pending") : e.title}</span>
               <span className="hidden justify-end sm:flex">
                 <Faces participants={e.participants} total={e.participantCount} size={20} interactive={false} />
               </span>
               <span className="flex items-center justify-end gap-2.5 sm:contents">
-                <span className="whitespace-nowrap text-right text-[12.5px] text-ink-4" title="热度指数">
-                  <span className="num text-[13.5px] font-semibold text-ink-2">{Math.round(e.heat)}</span> 热度
+                <span className="whitespace-nowrap text-right text-[12.5px] text-ink-4" title={copy("热度指数", "Heat index")}>
+                  <span className="num text-[13.5px] font-semibold text-ink-2">{Math.round(e.heat)}</span> {copy("热度", "heat")}
                 </span>
                 <span className="flex w-5 justify-center">
                   <TrendMark trend={e.trend} />
                 </span>
               </span>
-            </Link>
-          </li>
-        ))}
+            </>
+          );
+          return (
+            <li key={e.rank} data-story-id={e.storyPublicId} className={i >= 3 ? "max-sm:hidden" : undefined}>
+              {e.translationPending ? (
+                <div aria-disabled="true" className={rowClass}>{content}</div>
+              ) : (
+                <Link viewTransition to={localPath(hrefOf(e))} className={`${rowClass} transition-colors hover:bg-bg-sunk/70 active:bg-bg-sunk`}>
+                  {content}
+                </Link>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </section>
   );

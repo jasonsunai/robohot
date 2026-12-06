@@ -10,12 +10,14 @@ import {
   ITEM_COLUMNS, ITEM_FROM, categoryCondition, channelCondition, tagCondition, toFeedItemSummary,
   type ItemRow,
 } from "./items.ts";
+import { englishFeedItems, readyEnglishIds } from "./feed-localizations.ts";
 import { evidenceCondition, listedCondition, ownFactEvidenceCondition, selectedCondition } from "./scope.ts";
 
 export interface TimelineQuery extends TimelineFilters {
   cursor?: string | null;
   limit?: number;
   now?: Date;
+  lang?: "zh-CN" | "en";
 }
 
 interface GroupRow {
@@ -28,7 +30,7 @@ function filterSql(q: TimelineQuery) {
 }
 
 function binding(q: TimelineQuery): string {
-  return queryBinding({ c: q.channel, k: q.category, t: q.tag });
+  return queryBinding({ c: q.channel, k: q.category, t: q.tag, ...(q.lang === "en" ? { l: "en" } : {}) });
 }
 
 /**
@@ -37,11 +39,14 @@ function binding(q: TimelineQuery): string {
  */
 async function groupPool(q: TimelineQuery, now: Date, factIds: number[]) {
   if (!factIds.length) return [];
-  return sql<{ fact_id: number; article_id: string; source_id: string }[]>`
+  const rows = await sql<{ fact_id: number; article_id: string; source_id: string }[]>`
     SELECT DISTINCT f.id AS fact_id, p.article_id, p.source_id
     FROM facts f JOIN fact_articles fa ON fa.fact_id = f.id JOIN publications p ON p.article_id = fa.article_id
     WHERE f.id IN ${sql(factIds)}
       AND ${evidenceCondition()} AND ${listedCondition(now)} ${filterSql(q)}`;
+  if (q.lang !== "en") return rows;
+  const ready = await readyEnglishIds([...new Set(rows.map(row => row.article_id))], now);
+  return rows.filter(row => ready.has(row.article_id));
 }
 
 /**
@@ -52,13 +57,15 @@ async function groupPool(q: TimelineQuery, now: Date, factIds: number[]) {
 const groupedAnchors = cachedByKey(binding, (q: TimelineQuery) => queryGroupedAnchors(q, new Date()), { freshMs: 5000, maxStaleMs: 5000, maxKeys: 50 });
 
 async function queryGroupedAnchors(q: TimelineQuery, now: Date) {
+  const englishIds = q.lang === "en" ? await readyEnglishIds((await sql<{ id: string }[]>`
+    SELECT p.article_id AS id FROM publications p WHERE ${selectedCondition(now)} ${filterSql(q)}`).map(row => row.id), now) : null;
   const rows = (
     await sql<{ gk: string; anchor_at: Date }[]>`
       WITH base AS MATERIALIZED (
         SELECT p.sort_at, CASE WHEN p.fact_id IS NOT NULL AND ${ownFactEvidenceCondition()}
           THEN 'f' || p.fact_id::text ELSE 'a' || p.article_id END AS gk
         FROM publications p
-        WHERE ${selectedCondition(now)} ${filterSql(q)}
+        WHERE ${selectedCondition(now)} ${filterSql(q)} ${englishIds ? sql`AND p.article_id = ANY(${[...englishIds]}::text[])` : sql``}
       )
       SELECT gk, min(sort_at) AS anchor_at FROM base GROUP BY gk ORDER BY anchor_at DESC, gk COLLATE "C" DESC`
   ).map((r) => ({ gk: r.gk, anchor: r.anchor_at.getTime() }));
@@ -118,6 +125,7 @@ export async function loadTimeline(q: TimelineQuery): Promise<Omit<TimelineRespo
       : Promise.resolve([] as Member[]),
     groupPool(q, now, factIds),
   ]);
+  const readyMembers = q.lang === "en" ? await readyEnglishIds(members.map(member => member.id), now) : null;
   const factInfo = new Map(
     factIds.length ? (await sql<{ id: number; public_id: string }[]>`SELECT id, public_id FROM facts WHERE id IN ${sql(factIds)}`).map((f) => [f.id, f]) : [],
   );
@@ -129,7 +137,7 @@ export async function loadTimeline(q: TimelineQuery): Promise<Omit<TimelineRespo
       continue;
     }
     const factId = Number(g.gk.slice(1));
-    const candidates = members.filter((m) => m.fact_id === factId);
+    const candidates = members.filter((m) => m.fact_id === factId && (!readyMembers || readyMembers.has(m.id)));
     if (!candidates.length) continue;
     const rep = pickRepresentative(candidates);
     const reports = pool.filter((r) => r.fact_id === factId);
@@ -147,10 +155,11 @@ export async function loadTimeline(q: TimelineQuery): Promise<Omit<TimelineRespo
   const rows = new Map(planned.length ? (await sql<ItemRow[]>`
     SELECT ${ITEM_COLUMNS} ${ITEM_FROM} WHERE p.article_id IN ${sql(planned.map((p) => p.id))}
       AND ${selectedCondition(now)} ${filterSql(q)}`).map((row) => [row.id, row]) : []);
+  const english = q.lang === "en" ? await englishFeedItems([...rows.values()].map(row => toFeedItemSummary(row)), now) : null;
   const cards: TimelineCard[] = planned.flatMap(({ id, key, anchorAt, group }) => {
     const row = rows.get(id);
-    if (!row) return [];
-    return [{ key, anchorAt, item: toFeedItemSummary(row), group }];
+    if (!row || (english && !english.has(id))) return [];
+    return [{ key, anchorAt, item: english?.get(id) ?? toFeedItemSummary(row), group }];
   });
 
   // Day header counts for the days on this page, over the full grouped set.

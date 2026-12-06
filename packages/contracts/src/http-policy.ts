@@ -123,10 +123,13 @@ const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ENGINE_API_PATHS: RegExp[] = [
   /^\/api\//,
   /^\/feed(\.xml|\/.*)?$/,
+  /^\/en\/feed(\.xml|\/.*)?$/,
   /^\/(rss|rss\.xml|atom\.xml)$/,
   /^\/openapi-v1\.json$/,
   /^\/(llms\.txt|robots\.txt|sitemap\.xml|manifest\.webmanifest)$/,
+  /^\/en\/llms\.txt$/,
   /^\/sitemaps\//,
+  /^\/sitemap-(zh|en)-[1-9]\d*\.xml$/,
   /^\/\.well-known\//,
   /^\/(favicon\.ico|icon\.png|icon-192\.png|apple-icon\.png|logo\.svg)$/,
   ...(SITE.rootIcons.length ? [new RegExp(`^\\/(${SITE.rootIcons.map(literal).join("|")})$`)] : []),
@@ -134,6 +137,7 @@ const ENGINE_API_PATHS: RegExp[] = [
   ...(CONTACT_ALIASES.length ? [new RegExp(`^\\/(${CONTACT_ALIASES.map((a) => literal(a.file)).join("|")})$`)] : []),
   /^\/[0-9a-f]{32}\.txt$/,
   /^\/items\/[^/]+\/markdown$/,
+  /^\/en\/items\/[^/]+\/markdown$/,
 ];
 
 /** Read on first use, so a browser bundle that only needs this module's constants leaves the modules' tables out. */

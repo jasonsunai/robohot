@@ -1,3 +1,4 @@
+import { TAG_KEYS_EN } from "@aihot/industry/tags.en";
 // Public read layer, item level. Every exit (site API, v1, RSS, MCP, sitemap) reads
 // items through these columns and views; which rows are public is decided by scope.ts.
 import { CATEGORY_KEYS, toPublicApiCategory, type CategoryKey, type ChannelKey, type PublicApiCategoryKey } from "@aihot/contracts/taxonomy";
@@ -28,12 +29,14 @@ export interface ItemRow {
   seat: boolean;
   visibility: string;
   body_mode: "full" | "summary";
+  site_fulltext: boolean;
   indexable: boolean;
   fact_id: number | null;
   source_name: string;
   /** Participation mode of the source now (editorial, hot_signal, isolated). */
   source_mode: string;
   x_post: Record<string, any> | null;
+  x_article: { title?: string | null; text?: string | null } | null;
   author: string | null;
   language: string | null;
   story_public_id: string | null;
@@ -47,8 +50,8 @@ export interface ItemRow {
 export const ITEM_COLUMNS = sql`
   p.article_id AS id, p.title, p.original_title, p.summary, p.reason, p.category, p.tags, p.score,
   p.selected, p.seat, p.channel, p.url, p.published_at, p.discovered_at, p.timeline_at, p.visibility,
-  p.body_mode, p.indexable, p.fact_id, s.name AS source_name, s.participation_mode AS source_mode,
-  a.x_post, a.author, a.language,
+  p.body_mode, s.site_fulltext, p.indexable, p.fact_id, s.name AS source_name, s.participation_mode AS source_mode,
+  a.x_post, a.x_article, a.author, a.language,
   st.public_id::text AS story_public_id, st.title AS story_title,
   CASE WHEN p.channel = 'x' THEN tr.body_text END AS zh_text, qt.text_zh AS quoted_zh`;
 
@@ -89,7 +92,7 @@ export function publicCategoryCondition(category: PublicApiCategoryKey | null | 
 
 export function tagCondition(tag: string | null | undefined) {
   if (!tag) return sql``;
-  return sql`AND p.tags @> ${[tag]}::text[]`;
+  return sql`AND p.tags @> ${[TAG_KEYS_EN.get(tag) ?? tag]}::text[]`;
 }
 
 function mediaView(m: Record<string, any>, mode: "card" | "thumb" | "full" = "thumb", responsive = false): MediaView | null {
@@ -139,8 +142,9 @@ export function xView(row: Pick<ItemRow, "x_post" | "zh_text"> & Partial<Pick<It
  * Whether pages show an X post's own text and media. A site that counts them as full text shows them
  * only where the source allows full text, as it does an article's body.
  */
-export function showsPost(row: { channel: string; body_mode: string }): boolean {
-  return row.channel === "x" && (!POLICY.xPostIsFullText || row.body_mode === "full");
+export function showsPost(row: { channel: string; body_mode: string; site_fulltext: boolean; selected: boolean; visibility: string }): boolean {
+  return row.channel === "x" && (!POLICY.selectedFulltextOnly || (row.selected && row.visibility === "public"))
+    && (!POLICY.xPostIsFullText || (row.body_mode === "full" && row.site_fulltext));
 }
 
 /** The shared public article; its X post is added as each answer shows it. */
@@ -186,7 +190,7 @@ export function toFeedItemSummary(row: ItemRow): FeedItemSummary {
  * English (the translator's rule, editorial/translate.ts). Every exit shows such a body as it is.
  */
 export function isChineseBody(a: { language?: string | null; body_text?: string | null }): boolean {
-  return a.language === "zh" || (/[一-鿿]/.test(a.body_text?.slice(0, 400) ?? "") && a.language !== "en");
+  return a.language === "zh" || (!["en", "ja", "ko"].includes(a.language ?? "") && /[一-鿿]/.test(a.body_text?.slice(0, 400) ?? ""));
 }
 
 /** The complete Chinese translation an export (Markdown, full RSS) carries; a page also shows a partial one. */

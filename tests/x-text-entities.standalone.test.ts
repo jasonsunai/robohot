@@ -22,10 +22,12 @@ test("the post title, body and quote share decoding while expanded links and med
   input.entities = { urls: [{ url: "https://t.co/link", expanded_url: expanded }] };
   input.extended_entities = { media: [{ type: "photo", media_url_https: "https://example.test/media.png" }] };
   input.quoted_status = post("value &lt; 3 &amp; value &gt; 0");
+  input.quoted_status.lang = "en";
   const out = tweetToCandidate(input);
   assert.equal(out.title, "Research & development");
   assert.equal(out.xPost?.text, `Research & development\n${expanded}`);
   assert.equal(out.xPost?.quoted?.text, "value < 3 & value > 0");
+  assert.equal(out.xPost?.quoted?.lang, "en");
   assert.equal(out.bodyText, `Research & development\n${expanded}\n\n【引用 @example】value < 3 & value > 0`);
   assert.equal(out.media?.[0]?.url, "https://example.test/media.png");
 });

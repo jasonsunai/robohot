@@ -18,30 +18,30 @@ export const EDITION_WHEN = {
 
 export const SITE = {
   /** 站名：导航、页面标题、分享图、RSS、MCP、后台都用它。 */
-  name: "MyHOT",
+  name: "RoboHot",
   /**
    * 行业词：拼进默认说法里，比如“AI 日报”“AI 动态”。
    * 改成“法律”“HR”“黄金”之类，页面上就会变成“法律日报”“法律动态”。
    */
-  subject: "AI",
+  subject: "机器人",
   /** 首页的完整标题（浏览器标签、搜索结果）。 */
-  homeTitle: "MyHOT — AI 行业动态 · 每日精选与日报",
+  homeTitle: "RoboHot — 机器人行业动态 · 每日精选与日报",
   /** 主题目录页（/topics）的标题。 */
-  topicsTitle: "AI 主题：公司与模型、技术方向、内容形态的最新动态",
+  topicsTitle: "机器人主题：公司与产品、技术方向、内容形态的最新动态",
   /** 反馈表单输入框里的示例。 */
   feedbackExample: "例如：我在搜索某个关键词时遇到……我原本想……",
   /** 反馈页标题下面的一句话。 */
-  feedbackLead: "发现 bug、想要的功能、看不顺眼的地方，都可以告诉我们。",
+  feedbackLead: "发现 bug、想要的功能、看不顺眼的地方，都可以告诉我，我都会看到",
   /** 反馈表单邮箱框里的提示。 */
-  feedbackEmailHint: "留下邮箱，我们可以回信联系你",
+  feedbackEmailHint: "留下邮箱，我可以回信联系你",
   /** 一句话介绍：搜索引擎、分享卡片、RSS、llms.txt 会用。 */
-  description: `从一批 AI 信源里挑出值得看的动态，把同一件事的多篇报道归到一起，${EDITION_WHEN.daily} 出一份日报。`,
+  description: `面向机器人研发者和准备入行的人，精选产品、模型、融资、应用、合作与技术研究动态，把同一件事的报道归到一起，${EDITION_WHEN.daily} 出一份日报。`,
   /** llms.txt 里一句话介绍下面的一段详细介绍（选填）。 */
-  llmsIntro: null as string | null,
+  llmsIntro: "覆盖机器人本体、关键零部件、感知、规划、控制、具身模型、软件工具与产业应用，服务机器人研发者及准备进入行业的人。机器人相关基础技术与论文也在范围内；纯泛 AI 内容不收录。" as string | null,
   /** 一行小字：分享图、海报下方。 */
-  tagline: "值得关注的 AI 动态",
+  tagline: "值得关注的机器人动态",
   /** 搜索引擎读到的关键词（首页结构化数据）。 */
-  keywords: ["AI 资讯", "AI 新闻", "AI 日报", "AI 行业动态"] as string[],
+  keywords: ["机器人资讯", "机器人新闻", "机器人日报", "机器人行业动态"] as string[],
   /** 网站开始收录的年份（结构化数据的时间范围，选填）。 */
   since: null as string | null,
   /** 界面语言（HTML lang、og:locale）。 */
@@ -54,7 +54,7 @@ export const SITE = {
    * MCP 工具名的前缀（小写字母、数字、下划线），工具会叫 myhot_get_latest、myhot_search……
    * 已经有人接入后就不要再改。
    */
-  mcpPrefix: "myhot",
+  mcpPrefix: "robohot",
   /**
    * 公开接口（MCP、OpenAPI、llms.txt）的版本号，只升不降。
    * 改了接口里已有的字段或含义时升主版本，并在部署说明里写清。
@@ -63,19 +63,19 @@ export const SITE = {
   /** 对外联系邮箱（选填）：llms.txt 和给 Agent 的使用说明里会写。 */
   contactEmail: null as string | null,
   /** 关于页底部的一行小字（选填）。 */
-  footerNote: "由 AIHOT 开源框架驱动",
+  footerNote: "基于 AIHOT 开源框架构建",
   /** 中国大陆网站的 ICP 备案号（选填），填了就显示在侧栏底部和“我的”页底部，并链接到工信部备案系统。 */
   icp: null as string | null,
   /** 源码的 GitHub 仓库地址（选填），填了就在侧栏底部和“我的”页底部显示“GitHub 开源”。 */
-  github: null as string | null,
+  github: "https://github.com/jasonsunai/robohot",
   /** 结构化数据里的网站运营者（搜索引擎用）。 */
   organization: {
-    name: "MyHOT",
+    name: "RoboHot",
     /** 创始人（选填）。 */
     founder: null as null | { name: string; alternateName?: string; jobTitle?: string; description?: string; url?: string },
   },
   /** 抓取信源时报上的名字和版本（User-Agent 里用），不要冒用别的站。 */
-  crawlerName: "MyHOTBot/1.0",
+  crawlerName: "RoboHotBot/1.0",
 } as const;
 
 /** 使用规则和隐私说明两页（正文在 pages/ 里）。 */
@@ -85,14 +85,20 @@ export const POLICY = {
     name: "使用规则",
     description: "本站网页、RSS、公开 API 与 MCP 的使用规则。",
     /** llms.txt 里对这一页的一句说明（选填）。 */
-    covers: null as string | null,
+    covers: "个人非商业、公益非商业和组织内部使用免费；对外商业、客户交付、公开镜像、转售、批量公开再分发及对外模型/RAG服务须事先书面授权。" as string | null,
     /** Agent 接入页的 RSS、API 两栏各自提醒的使用规则（选填）。 */
-    notes: null as null | { rss: string; api: string },
+    notes: {
+      rss: "个人非商业、公益非商业和组织内部使用免费；对外商业、客户交付、公开镜像、转售、批量公开再分发及对外模型/RAG服务须事先书面授权",
+      api: "个人非商业、公益非商业和组织内部使用免费；对外商业、客户交付、公开镜像、转售、批量公开再分发及对外模型/RAG服务须事先书面授权",
+    } as null | { rss: string; api: string },
     /**
      * 讲清哪些用途要先取得授权的话（选填）：llms 接在 llms.txt“使用说明”的版权说明后面，
      * agent 写在给 Agent 的使用说明“使用规则”一节的开头。
      */
-    license: null as null | { llms: string; agent: string },
+    license: {
+      llms: "个人非商业、公益非商业和组织内部使用免费；对外商业、客户交付、公开镜像、转售、批量公开再分发及对外模型/RAG服务须事先书面授权。来源及权利信息应保留，第三方内容仍按来源许可使用。",
+      agent: "个人非商业、公益非商业和组织内部使用免费；对外商业、客户交付、公开镜像、转售、批量公开再分发及对外模型/RAG服务须事先书面授权。来源及权利信息应保留，第三方内容仍按来源许可使用。",
+    } as null | { llms: string; agent: string },
     /**
      * 公开 API、RSS 和 OpenAPI 文件声明使用规则的响应头（选填）：原样附上，再加一个指向这一页的
      * Link 头（rel="terms-of-service"）；浏览器里的调用方也读得到它们。
@@ -109,6 +115,7 @@ export const POLICY = {
    * 不算的话总是显示，和标题、摘要一样。
    */
   xPostIsFullText: true,
+  selectedFulltextOnly: true,
 } as const;
 
 /** 条目卡片和详情页上的几处说法和显示。 */
@@ -134,13 +141,13 @@ export const ABOUT = {
   /** 页面描述（搜索结果、分享卡片）。 */
   description: `关于 ${SITE.name}：${SITE.description}`,
   /** 大标题：第一行正常颜色，第二行强调色。 */
-  headline: ["AI 圈每天都有新动静，", "值得看的，只有几条。"] as [string, string],
+  headline: ["机器人圈每天都有新动静，", "值得看的，只有几条。"] as [string, string],
   /** 标题下面的一段话。{sources} 会换成实时的信源数（两边自动加空格，所以 {sources} 两边不写空格）；统计没取到时换成 sourcesFallback。 */
   lead: `${SITE.name} 替你盯着{sources}个信源：抓取、归并、打分、精选，${EDITION_WHEN.daily} 出一份日报。免费，不用注册。`,
-  sourcesFallback: "十几",
+  sourcesFallback: "多个",
   /** 信源河动画下面的四个环节。 */
   steps: {
-    collect: "官方博客、媒体和个人的订阅源都在看；更新越勤的源看得越勤，最快 15 分钟看一次。",
+    collect: "关注机器人公司与研究机构、行业媒体、研发社区和研究者的公开更新；信源按可用性和更新频率采集。",
     store: "抓到的都存下来，同一件事的报道归到一起，热点榜就是从这里算出来的。",
     select: `模型先看是不是这个行业的事、有没有实际信息，再写中文标题、摘要和${ITEM_COPY.reasonLabel}；营销稿和重复转发进不来。`,
     publish: `${EDITION_WHEN.daily} 出日报，${EDITION_WHEN.weekly} 出周报，${EDITION_WHEN.monthly} 出月报。`,
@@ -161,6 +168,24 @@ export const ABOUT = {
   copyright: [`${SITE.name} 是聚合摘要和阅读索引，原文版权归各来源所有。如果你是来源方，希望更正、下架或调整展示方式，可以通过`, "联系我们。"] as [string, string],
   /** 页面底部“使用规则”链接的锚点 id（选填）：外部文档写死过这个锚点就填上，以后不要改。 */
   termsAnchor: null as string | null,
+} as const;
+
+/** English edition of the site's About copy; names of people and channels stay as provided. */
+export const ABOUT_EN = {
+  kicker: `About ${SITE.name}`,
+  description: `${SITE.name} tracks robotics products, models, funding, applications, partnerships, and research, and publishes curated editions in English.`,
+  headline: ["Robotics moves every day.", "Only a few updates deserve your time."],
+  lead: `${SITE.name} monitors public sources, groups reports about the same event, scores what matters, and publishes a daily edition at ${EDITION_TIMES.daily} Beijing time. Free to read; no account required.`,
+  steps: [
+    { title: "Collect", text: "We follow public updates from robotics companies, research institutions, industry media, developer communities, and researchers. Collection follows each source's availability and publishing frequency." },
+    { title: "Record", text: "We keep the updates we find and group reports about the same event. The trending list draws on this record." },
+    { title: "Select", text: "The model checks whether an update belongs to robotics and contains concrete information, then prepares titles, summaries, and reasons for selected items. Promotional posts and duplicate shares are filtered out." },
+    { title: "Publish", text: `The daily edition appears at ${EDITION_TIMES.daily}, the weekly edition on Mondays at ${EDITION_TIMES.weekly}, and the monthly edition on the first day of each month at ${EDITION_TIMES.monthly}, all Beijing time.` },
+  ],
+  maker: {
+    wechat: { kind: "WeChat official account", note: "Follow for updates." },
+  },
+  copyright: `${SITE.name} is an aggregation of summaries and a reading index. Original content belongs to its sources. Source owners can request a correction, removal, or change to how their content appears through the`,
 } as const;
 
 /** 后台页面上给管理员的提示（选填）。 */
@@ -216,10 +241,12 @@ export const ALERTS = {
   modelStops: {} as Record<string, string>,
 };
 
-/** 后台新建信源时的默认设置。 */
+/** 信源默认设置与本站采集规则。 */
 export const SOURCE_DEFAULTS = {
   /** 站内展示全文；false 时只显示摘要和原文链接。 */
   siteFulltext: false,
+  /** 机器人公司公众号每7天检查一次；正文补取独立进行。 */
+  companyMpIntervalMinutes: 7 * 24 * 60,
 };
 
 /**
@@ -293,11 +320,16 @@ export const FEED_COPY = {
 /**
  * 公开接口（API、RSS、MCP）里和网页不同的类别（选填）。上线后不要改：接口参数和订阅地址里有类别的 key。
  * merge：并进另一类发布的类别，key 是行业包里的类别，值是它并进的类别（公开接口比网页少一类时用）；
- * feedLabels：分类 RSS 标题里的名字，替换行业包里的 feedLabel（并进了别的类别时，名字常常也要跟着改）。
+ * feedLabels：中文分类 RSS 标题里的名字，替换行业包里的 feedLabel（并进了别的类别时，名字常常也要跟着改）。
+ * feedLabelsEn：英文分类 RSS 标题和条目标签里的名字。
  */
 export const PUBLIC_CATEGORIES = {
   merge: {},
   feedLabels: {},
+  feedLabelsEn: {
+    "robo-models": "Models", "robo-products": "Products", industry: "Industry",
+    paper: "Research", tip: "Guides", opinion: "Opinion",
+  },
 } as const;
 
 /** “AI 日报”这类说法：行业词和名词之间，英文词加空格，中文词不加。 */
@@ -316,3 +348,10 @@ function spokenTime(time: string): string {
   const [hour, minute] = time.split(":").map(Number) as [number, number];
   return `${hour} 点${minute ? ` ${minute} 分` : ""}`;
 }
+
+/** Optional hidden navigation paths, shared by the two language editions. */
+export const NAV = { hidden: [] as string[] };
+/** Exact entry path to full search title. English entries use their /en path. */
+export const SEO_TITLES: Record<string, string> = {};
+/** Verification meta tags supplement the existing verification-file module. */
+export const SITE_VERIFICATION: Array<{ name: string; content: string }> = [];

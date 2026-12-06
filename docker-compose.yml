@@ -2,7 +2,15 @@
 # docker compose --profile https up -d --build   → HTTPS for SITE_DOMAIN through Caddy
 name: aihot
 
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 x-app: &app
+  <<: *logging
   build: .
   image: aihot-app
   restart: unless-stopped
@@ -13,6 +21,7 @@ x-backend: &backend
   environment: &backend-env
     NODE_ENV: production
     DATABASE_URL: postgres://aihot:${POSTGRES_PASSWORD:-aihot}@db:5432/aihot
+    ENGLISH_PUBLIC_ENABLED: ${ENGLISH_PUBLIC_ENABLED:-false}
     AIHOT_DATA_DIR: /data
     API_BASE_URL: http://api:3001
     # No proxy in front limits pushes to /api/ingest/items: the api does (per client and minute; 0 turns it off).
@@ -25,6 +34,7 @@ x-backend: &backend
 
 services:
   db:
+    <<: *logging
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -59,9 +69,9 @@ services:
   worker:
     <<: *backend
     command: ["node", "apps/worker/src/main.ts"]
-    # On stop the worker lets a paid call in flight finish (STOP_TIMEOUT_MS, 195 s); Docker's default
-    # 10 s would kill it mid-call and leave "outcome unknown" receipts that are paid for again.
-    stop_grace_period: 210s
+    # Let the worker drain paid calls (STOP_TIMEOUT_MS, 195 s), then close its database.
+    # Docker sends SIGTERM to the worker first; after this window it kills the remaining processes.
+    stop_grace_period: 459s
     depends_on:
       setup:
         condition: service_completed_successfully
@@ -73,6 +83,7 @@ services:
     environment:
       NODE_ENV: production
       API_BASE_URL: http://api:3001
+      ENGLISH_PUBLIC_ENABLED: ${ENGLISH_PUBLIC_ENABLED:-false}
       SITE_URL: ${SITE_URL:-http://localhost:3000}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       AIHOT_RELEASE: ${AIHOT_RELEASE:-}
@@ -85,6 +96,7 @@ services:
         condition: service_started
 
   caddy:
+    <<: *logging
     image: caddy:2-alpine
     profiles: ["https"]
     restart: unless-stopped
@@ -95,6 +107,7 @@ services:
       SITE_DOMAIN: ${SITE_DOMAIN:-localhost}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /etc/ssl/robohot.news_nginx:/etc/caddy/certs:ro
       - caddy:/data
     depends_on:
       - web

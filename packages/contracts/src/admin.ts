@@ -45,6 +45,8 @@ export interface AdminAudit {
 
 // Sources
 
+export const MAX_SOURCE_INTERVAL_MINUTES = 4320;
+
 export interface AdminSourceRow {
   id: string;
   name: string;
@@ -229,7 +231,15 @@ export interface AdminFeedback {
 
 // Runs
 
+export interface AdminOperationReview {
+  kind: "receipt" | "delivery" | "job" | "queue";
+  id: string;
+  version: string;
+  completed: { at: Timestamp; actor: string; note: string } | null;
+}
+
 export interface AdminReceiptIssue {
+  review: AdminOperationReview;
   id: number;
   service: string;
   model: string | null;
@@ -243,6 +253,7 @@ export interface AdminReceiptIssue {
 }
 
 export interface AdminDeliveryIssue {
+  review: AdminOperationReview;
   id: number;
   target_key: string;
   subject_kind: string;
@@ -257,10 +268,10 @@ export interface AdminDeliveryIssue {
 export interface AdminRuns {
   checkedAt: Timestamp;
   processes: Array<{ role: string; pid: number; host: string; release: string; startedAt: Timestamp; at: Timestamp; alive: boolean }>;
-  jobs: Array<{ job: string; started_at: Timestamp; finished_at: Timestamp | null; status: string; error: string | null; failed_24h: number; runs_24h: number }>;
-  timeline: Array<{ id: number; job: string; started_at: Timestamp; finished_at: Timestamp | null; status: string; error: string | null }>;
+  jobs: Array<{ review: AdminOperationReview; job: string; started_at: Timestamp; finished_at: Timestamp | null; status: string; error: string | null; failed_24h: number; runs_24h: number }>;
+  timeline: Array<{ review: AdminOperationReview; id: number; job: string; started_at: Timestamp; finished_at: Timestamp | null; status: string; error: string | null }>;
   queues: Array<{ name: string; state: string; n: number; oldest: Timestamp }>;
-  failedJobs: Array<{ name: string; failed: number; last: Timestamp | null; last_output: string | null }>;
+  failedJobs: Array<{ review: AdminOperationReview; name: string; failed: number; last: Timestamp | null; last_output: string | null }>;
   grouping: {
     waiting: number;
     needsAttention: number;
@@ -332,7 +343,7 @@ export interface AdminModelUsage {
 
 export interface AdminModels {
   days: number;
-  capabilities: Array<{ key: string; label: string; env: string; defaultModel: string; vision: boolean; current: { model: string; source: "admin" | "env" | "default" }; usage: AdminModelUsage[] }>;
+  capabilities: Array<{ key: string; label: string; env: string; defaultModel: string; vision: boolean; current: { model: string; source: "admin" | "env" | "default"; invalid?: string }; usage: AdminModelUsage[] }>;
   choices: Array<{ key: string; service: string; vision: boolean }>;
   history: Array<{ at: Timestamp; actor: string; subject: string; reason: string | null; before: { model: string; source: string } | null; after: { model: string; source: string } | null }>;
   benches: Array<{ id: string; label: string; sample_size: number; prompt_version: string | null; models: string[]; created_at: Timestamp }>;

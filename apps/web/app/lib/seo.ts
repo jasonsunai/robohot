@@ -3,8 +3,8 @@
 //; its address from SITE_URL.
 import type { MetaDescriptor } from "react-router";
 import type { ReportDetail, TimelineFilters } from "@aihot/contracts/site";
-import { isCategoryKey, isChannelKey } from "@aihot/contracts/taxonomy";
-import { SITE, subjectAfter, withSubject } from "@aihot/site";
+import { CATEGORY_LABELS, CHANNEL_LABELS, isCategoryKey, isChannelKey } from "@aihot/contracts/taxonomy";
+import { SEO_TITLES, SITE, subjectAfter, withSubject } from "@aihot/site";
 
 /**
  * The site's address: SITE_URL while rendering on the server (what crawlers and share previews read),
@@ -17,8 +17,11 @@ export function siteUrl(): string {
 
 const HOME_TITLE = SITE.homeTitle;
 const SITE_DESCRIPTION = SITE.description;
+const EN_HOME_TITLE = `${SITE.name} · Robotics news`;
+const EN_SITE_DESCRIPTION = "Selected robotics news and research, with source links, event timelines, and daily editions.";
 
 export interface PageMetaInput {
+  locale?: "zh-CN" | "en";
   title?: string | null;
   /** Use `title` verbatim as the document title (no " · <site>" suffix). */
   rawTitle?: boolean;
@@ -29,6 +32,8 @@ export interface PageMetaInput {
   nofollow?: boolean;
   type?: "website" | "article";
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+  /** Both current language pages must be public before either advertises this pair. */
+  alternates?: { zh: string; en: string };
 }
 
 /**
@@ -67,29 +72,35 @@ export function titled(title: string): string {
 
 export function pageMeta(input: PageMetaInput): MetaDescriptor[] {
   const base = siteUrl();
-  const title = input.title ? (input.rawTitle ? input.title : titled(input.title)) : HOME_TITLE;
-  const description = input.description ?? SITE_DESCRIPTION;
+  const english = input.locale === "en";
+  const homeTitle = english ? EN_HOME_TITLE : HOME_TITLE;
+  const title = SEO_TITLES[input.path] ?? (input.title ? (input.rawTitle ? input.title : titled(input.title)) : homeTitle);
+  const description = input.description ?? (english ? EN_SITE_DESCRIPTION : SITE_DESCRIPTION);
   const url = `${base}${input.path}`;
-  const image = input.image ? (input.image.startsWith("http") ? input.image : `${base}${input.image}`) : `${base}/og/site.png`;
+  const image = input.image ? (input.image.startsWith("http") ? input.image : `${base}${input.image}`) : `${base}${english ? "/og/en/site.png" : "/og/site.png"}`;
   const tags: MetaDescriptor[] = [
     { title },
     { name: "description", content: description },
     { tagName: "link", rel: "canonical", href: url },
     { property: "og:site_name", content: SITE.name },
     { property: "og:type", content: input.type ?? "website" },
-    { property: "og:title", content: input.title ?? HOME_TITLE },
+    { property: "og:title", content: input.title ?? homeTitle },
     { property: "og:description", content: description },
     { property: "og:url", content: url },
     { property: "og:image", content: image },
     { property: "og:image:width", content: "1200" },
     { property: "og:image:height", content: "630" },
-    { property: "og:locale", content: SITE.locale.replace("-", "_") },
+    { property: "og:locale", content: (input.locale ?? SITE.locale).replace("-", "_") },
     { name: "twitter:card", content: "summary_large_image" },
-    { name: "twitter:title", content: input.title ?? HOME_TITLE },
+    { name: "twitter:title", content: input.title ?? homeTitle },
     { name: "twitter:description", content: description },
     { name: "twitter:image", content: image },
   ];
   if (input.noindex) tags.push({ name: "robots", content: input.nofollow ? "noindex, nofollow" : "noindex, follow" });
+  if (!input.noindex && input.alternates) tags.push(
+    { tagName: "link", rel: "alternate", hrefLang: "zh-CN", href: `${base}${input.alternates.zh}` },
+    { tagName: "link", rel: "alternate", hrefLang: "en", href: `${base}${input.alternates.en}` },
+  );
   if (input.jsonLd) tags.push({ "script:ld+json": input.jsonLd });
   return tags;
 }
@@ -132,8 +143,43 @@ const orgRef = () => ({ "@id": `${siteUrl()}/#organization` });
  * The home page's machine description: the site, and the site as a dataset with its feeds and API.
  * Model-written content never names a person as its author.
  */
-export function siteLd() {
+export function siteLd(locale: "zh-CN" | "en" = SITE.locale) {
   const base = siteUrl();
+  if (locale === "en") return [
+    organizationLd(),
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "@id": `${base}/en#website`,
+      name: SITE.name,
+      url: `${base}/en`,
+      description: "Selected robotics news and research, written in English.",
+      inLanguage: "en",
+      publisher: orgRef(),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Dataset",
+      "@id": `${base}/en#dataset`,
+      name: `${SITE.name} — robotics news in English`,
+      description: "English summaries and selected reports on robotics, with source links and public feeds.",
+      url: `${base}/en`,
+      inLanguage: "en",
+      isAccessibleForFree: true,
+      ...(SITE.since ? { temporalCoverage: `${SITE.since}/..` } : {}),
+      keywords: ["robotics", "humanoid robots", "industrial automation", "artificial intelligence"],
+      creator: orgRef(),
+      publisher: orgRef(),
+      distribution: [
+        { "@type": "DataDownload", name: "Featured RSS", encodingFormat: "application/rss+xml", contentUrl: `${base}/en/feed.xml` },
+        { "@type": "DataDownload", name: "All updates RSS", encodingFormat: "application/rss+xml", contentUrl: `${base}/en/feed/all.xml` },
+        { "@type": "DataDownload", name: "Daily RSS", encodingFormat: "application/rss+xml", contentUrl: `${base}/en/feed/daily.xml` },
+        { "@type": "DataDownload", name: "Weekly RSS", encodingFormat: "application/rss+xml", contentUrl: `${base}/en/feed/weekly.xml` },
+        { "@type": "DataDownload", name: "Monthly RSS", encodingFormat: "application/rss+xml", contentUrl: `${base}/en/feed/monthly.xml` },
+        { "@type": "DataDownload", name: "Selected API v1", encodingFormat: "application/json", contentUrl: `${base}/api/v1/selected/snapshot?lang=en` },
+      ],
+    },
+  ];
   return [
     organizationLd(),
     {
@@ -176,20 +222,21 @@ export function siteLd() {
  * A list's entries by their visible titles. No entry URLs: item pages are mostly noindex, and a
  * list item must point at an indexable page; the list itself is the signal.
  */
-export function itemListLd(path: string, name: string, titles: string[]) {
+export function itemListLd(path: string, name: string, titles: string[], locale: "zh-CN" | "en" = SITE.locale) {
   const names = titles.slice(0, 30);
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
     name: `${SITE.name} · ${name}`,
     url: `${siteUrl()}${path}`,
+    inLanguage: locale,
     numberOfItems: names.length,
     itemListElement: names.map((n, i) => ({ "@type": "ListItem", position: i + 1, name: n })),
   };
 }
 
 /** An item page: the site's reading of a third-party report, based on (not claiming) the original. */
-export function articleLd(input: { path: string; headline: string; description?: string | null; publishedAt?: string | null; modifiedAt?: string | null; basedOn?: string | null; section?: string[] }) {
+export function articleLd(input: { path: string; headline: string; description?: string | null; publishedAt?: string | null; modifiedAt?: string | null; basedOn?: string | null; section?: string[]; locale?: "zh-CN" | "en" }) {
   const base = siteUrl();
   const url = `${base}${input.path}`;
   const description = input.description?.trim();
@@ -197,12 +244,12 @@ export function articleLd(input: { path: string; headline: string; description?:
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     "@id": `${url}#article`,
-    isPartOf: { "@id": `${base}/#website` },
+    isPartOf: { "@id": `${base}${input.locale === "en" ? "/en" : "/"}#website` },
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
     url,
     headline: input.headline.slice(0, 110),
     ...(description ? { description: description.slice(0, 300) } : {}),
-    inLanguage: SITE.locale,
+    inLanguage: input.locale ?? SITE.locale,
     ...(input.publishedAt ? { datePublished: input.publishedAt, dateModified: input.modifiedAt ?? input.publishedAt } : {}),
     ...(input.section?.length ? { articleSection: input.section } : {}),
     isAccessibleForFree: true,
@@ -229,13 +276,14 @@ export function archiveLd(path: string, name: string, entries: Array<{ path: str
 const REPORT_NAME = { daily: "日报", weekly: "周报", monthly: "月报" } as const;
 
 /** One report issue: an editorial round-up by the site (no personal byline), sections as its sections. */
-export function reportLd(r: ReportDetail, path: string, description: string) {
+export function reportLd(r: ReportDetail, path: string, description: string, locale: "zh-CN" | "en" = SITE.locale) {
   return articleLd({
     path,
-    headline: `${SITE.name} ${REPORT_NAME[r.kind]} · ${r.key}`,
+    headline: `${SITE.name} ${locale === "en" ? ({ daily: "Daily", weekly: "Weekly", monthly: "Monthly" } as const)[r.kind] : REPORT_NAME[r.kind]} · ${r.key}`,
     description,
     publishedAt: r.generatedAt,
     section: r.sections.map((s) => s.label),
+    locale,
   });
 }
 
@@ -246,7 +294,7 @@ export function topicLd(input: {
   description: string;
   dateModified: string | null;
   lists: Array<{ name: string; entries: Array<{ title: string; href: string | null }> }>;
-}) {
+}, locale: "zh-CN" | "en" = SITE.locale) {
   const base = siteUrl();
   const url = `${base}${input.path}`;
   // Entries name their event page when they have one (event pages are indexable, most article pages are not).
@@ -258,7 +306,7 @@ export function topicLd(input: {
       "@type": "ListItem",
       position: i + 1,
       name: e.title,
-      ...(e.href?.startsWith("/story/") ? { url: `${base}${e.href}` } : {}),
+      ...(e.href?.startsWith(locale === "en" ? "/en/story/" : "/story/") ? { url: `${base}${e.href}` } : {}),
     })),
   }));
   return {
@@ -268,9 +316,15 @@ export function topicLd(input: {
     url,
     name: input.name,
     description: input.description,
-    inLanguage: SITE.locale,
-    isPartOf: { "@id": `${base}/#website` },
+    inLanguage: locale,
+    isPartOf: { "@id": `${base}${locale === "en" ? "/en" : "/"}#website` },
     ...(input.dateModified ? { dateModified: input.dateModified } : {}),
     ...(lists.length > 0 ? { mainEntity: lists.length === 1 ? lists[0] : lists } : {}),
   };
+}
+
+/** Describe the applied filters, without tracking or unknown query parameters. */
+export function filteredTitle(base: string, filters?: TimelineFilters, page = 1): string {
+  const labels = filters ? [filters.category && CATEGORY_LABELS[filters.category], filters.tag && `#${filters.tag}`, filters.channel !== "all" && CHANNEL_LABELS[filters.channel]].filter(Boolean) : [];
+  return [...labels, base, page > 1 && `第 ${page} 页`].filter(Boolean).join(" · ");
 }

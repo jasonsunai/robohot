@@ -11,6 +11,9 @@ import { dailyWithNotes, isPeriodKey, v1Period } from "@aihot/backend/publicatio
 import { requestNotice, serverModules } from "@aihot/backend/modules";
 import { QueryError, sendProblem, sendTextWithEtag, strictQuery } from "../http/respond.ts";
 import { enumParam, intParam, publicHandler, V1_OPERATIONS } from "./v1.ts";
+import { englishAgentGuide, englishHot, englishHotAnswer, englishItems, englishLatestAnswer, englishReportAnswer, englishStoryAnswer } from "@aihot/backend/publication/agent-en";
+import { loadEnglishStoryDetail } from "@aihot/backend/publication/story-detail-en";
+import { listEnglishReports, loadEnglishReportDetail, type ReportKind } from "@aihot/backend/publication/reports";
 
 function markdown(req: FastifyRequest, reply: FastifyReply, text: string, etagPrefix: string, cacheControl: string) {
   // A module's reminder for the person behind the request closes the answer.
@@ -27,57 +30,110 @@ function listParams(q: Record<string, string>) {
   };
 }
 
+function englishRequested(q: Record<string, string>): boolean {
+  return enumParam(q.lang, "lang", ["zh-CN", "en"] as const, "zh-CN") === "en";
+}
+
+function englishClosed(req: FastifyRequest, reply: FastifyReply) {
+  reply.header("X-Robots-Tag", "noindex");
+  return sendProblem(req, reply, { status: 404, code: "not_found", detail: "English content unavailable", cacheControl: "no-store" });
+}
+
+async function englishIssue(kind: ReportKind, key: string | null) {
+  const issueKey = key ?? (await listEnglishReports(kind))[0]?.key;
+  return issueKey ? loadEnglishReportDetail(kind, issueKey) : null;
+}
+
 export function registerAgent(app: FastifyInstance) {
   app.get("/api/v1/agent", publicHandler(async (req, reply) => {
-    strictQuery(req, []);
+    const q = strictQuery(req, ["lang"]);
+    if (englishRequested(q)) {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return englishClosed(req, reply);
+      return markdown(req, reply, englishAgentGuide(), "agent-guide-en", "no-store");
+    }
     // Cached like /openapi-v1.json: agents learn a new ability within minutes of its release.
     return markdown(req, reply, agentGuide(), "agent-guide", "public, max-age=300, must-revalidate");
   }));
 
   app.get("/api/v1/agent/latest", publicHandler(async (req, reply) => {
-    const q = strictQuery(req, ["window", "mode", "category", "limit"]);
+    const q = strictQuery(req, ["window", "mode", "category", "limit", "lang"]);
     const p = { ...listParams(q), mode: enumParam(q.mode, "mode", ["selected", "all"] as const, "selected") };
+    if (englishRequested(q)) {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return englishClosed(req, reply);
+      const result = await englishItems(p);
+      return markdown(req, reply, englishLatestAnswer(result, p), "agent-latest-en", "no-store");
+    }
     const res = await v1Items({ ...p, by: "timeline", q: null, cursor: null });
     return markdown(req, reply, latestAnswer(res, p), "agent-latest", V1_OPERATIONS.items.cacheControl);
   }));
 
   app.get("/api/v1/agent/search", publicHandler(async (req, reply) => {
-    const q = strictQuery(req, ["q", "window", "category", "limit"]);
+    const q = strictQuery(req, ["q", "window", "category", "limit", "lang"]);
     const text = (q.q ?? "").trim();
     if ([...text].length < 2 || [...text].length > 200) throw new QueryError("q must contain 2 to 200 characters.");
     const p = { ...listParams(q), window: enumParam(q.window, "window", ["24h", "7d"] as const, "7d") };
+    if (englishRequested(q)) {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return englishClosed(req, reply);
+      const query = { ...p, mode: "selected" as const, q: text };
+      let found = await englishItems(query);
+      let mode: "selected" | "all" = "selected";
+      if (!found.items.length) { mode = "all"; found = await englishItems({ ...query, mode }); }
+      return markdown(req, reply, englishLatestAnswer(found, { ...query, mode }), "agent-search-en", "no-store");
+    }
     const found = await searchItems(text, p.window, p.category, p.limit);
     return markdown(req, reply, searchAnswer(found, { q: text, window: p.window, category: p.category }), "agent-search", V1_OPERATIONS.items.cacheControl);
   }));
 
   app.get("/api/v1/agent/hot", publicHandler(async (req, reply) => {
-    const q = strictQuery(req, ["limit"]);
+    const q = strictQuery(req, ["limit", "lang"]);
+    if (englishRequested(q)) {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return englishClosed(req, reply);
+      return markdown(req, reply, englishHotAnswer(await englishHot(intParam(q.limit, "limit", 1, 10, 10))), "agent-hot-en", "no-store");
+    }
     return markdown(req, reply, hotAnswer(await v1HotTopics(), intParam(q.limit, "limit", 1, 10, 10), "http"), "agent-hot", V1_OPERATIONS.hotTopics.cacheControl);
   }));
 
   app.get("/api/v1/agent/stories/:publicId", publicHandler(async (req, reply) => {
-    const q = strictQuery(req, ["limit"]);
+    const q = strictQuery(req, ["limit", "lang"]);
     const limit = intParam(q.limit, "limit", 1, 50, 20);
     const publicId = (req.params as { publicId: string }).publicId;
     if (publicId.length > 128) throw new QueryError("publicId must be a short opaque id.");
     let found = await resolveStory(publicId);
     if (found.kind === "merged") found = await resolveStory(found.target);
+    if (englishRequested(q)) {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return englishClosed(req, reply);
+      const story = found.kind === "found" ? await loadEnglishStoryDetail(found.storyId) : null;
+      if (!story) return englishClosed(req, reply);
+      return markdown(req, reply, englishStoryAnswer(story, limit), "agent-story-en", "no-store");
+    }
     const body = found.kind === "found" ? await v1Story(found.storyId) : null;
     if (!body) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "没有这个公开事件。只使用热点结果里给出的「来龙去脉」地址，不要猜。", cacheControl: "public, max-age=60" });
     return markdown(req, reply, storyAnswer(body.story, limit, "http"), "agent-story", V1_OPERATIONS.storyByPublicId.cacheControl);
   }));
 
   app.get("/api/v1/agent/daily", publicHandler(async (req, reply) => {
-    strictQuery(req, []);
+    const q = strictQuery(req, ["lang"]);
+    if (englishRequested(q)) {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return englishClosed(req, reply);
+      const report = await englishIssue("daily", null);
+      if (!report) return englishClosed(req, reply);
+      return markdown(req, reply, englishReportAnswer(report, "daily"), "agent-daily-en", "no-store");
+    }
     const res = await dailyWithNotes("latest");
     if (!res) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "还没有发布过日报。" });
     return markdown(req, reply, dailyAnswer(res.body.report, "http", res.notes), "agent-daily", V1_OPERATIONS.latestDaily.cacheControl);
   }));
 
   app.get("/api/v1/agent/daily/:date", publicHandler(async (req, reply) => {
-    strictQuery(req, []);
+    const q = strictQuery(req, ["lang"]);
     const date = (req.params as { date: string }).date;
     if (!isValidDate(date)) throw new QueryError("date must be a real YYYY-MM-DD calendar date.");
+    if (englishRequested(q)) {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return englishClosed(req, reply);
+      const report = await englishIssue("daily", date);
+      if (!report) return englishClosed(req, reply);
+      return markdown(req, reply, englishReportAnswer(report, "daily"), "agent-daily-en", "no-store");
+    }
     const res = await dailyWithNotes(date);
     if (!res) return sendProblem(req, reply, { status: 404, code: "not_found", detail: `没有 ${date} 的日报；不要换一天冒充。`, cacheControl: "public, max-age=60" });
     return markdown(req, reply, dailyAnswer(res.body.report, "http", res.notes), "agent-daily", V1_OPERATIONS.dailyByDate.cacheControl);
@@ -88,15 +144,27 @@ export function registerAgent(app: FastifyInstance) {
     { kind: "monthly", name: "月报", param: "month", form: "a real month such as 2026-09", latest: V1_OPERATIONS.latestMonthly.cacheControl, byKey: V1_OPERATIONS.monthlyByMonth.cacheControl },
   ] as const) {
     app.get(`/api/v1/agent/${p.kind}`, publicHandler(async (req, reply) => {
-      strictQuery(req, []);
+      const q = strictQuery(req, ["lang"]);
+      if (englishRequested(q)) {
+        if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return englishClosed(req, reply);
+        const report = await englishIssue(p.kind, null);
+        if (!report) return englishClosed(req, reply);
+        return markdown(req, reply, englishReportAnswer(report, p.kind), `agent-${p.kind}-en`, "no-store");
+      }
       const body = await v1Period(p.kind, "latest");
       if (!body) return sendProblem(req, reply, { status: 404, code: "not_found", detail: `还没有发布过${p.name}。` });
       return markdown(req, reply, periodAnswer(body.report, p.kind, "http"), `agent-${p.kind}`, p.latest);
     }));
     app.get(`/api/v1/agent/${p.kind}/:${p.param}`, publicHandler(async (req, reply) => {
-      strictQuery(req, []);
+      const q = strictQuery(req, ["lang"]);
       const key = (req.params as Record<string, string>)[p.param]!;
       if (!isPeriodKey(p.kind, key)) throw new QueryError(`${p.param} must be ${p.form}.`);
+      if (englishRequested(q)) {
+        if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return englishClosed(req, reply);
+        const report = await englishIssue(p.kind, key);
+        if (!report) return englishClosed(req, reply);
+        return markdown(req, reply, englishReportAnswer(report, p.kind), `agent-${p.kind}-en`, "no-store");
+      }
       const body = await v1Period(p.kind, key);
       if (!body) return sendProblem(req, reply, { status: 404, code: "not_found", detail: `没有 ${key} 的${p.name}；不要换一期冒充。`, cacheControl: "public, max-age=60" });
       return markdown(req, reply, periodAnswer(body.report, p.kind, "http"), `agent-${p.kind}`, p.byKey);

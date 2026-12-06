@@ -5,7 +5,11 @@ import { isCategoryKey, isChannelKey, type CategoryKey, type ChannelKey } from "
 import type { ReportIndexResponse, ReportLatestPage, ReportNavigationResponse, SearchSuggestions, SiteContact } from "@aihot/contracts/site";
 import { InvalidCursorError } from "@aihot/backend/lib/cursor";
 import { exportMarkdown, loadItemDetail } from "@aihot/backend/publication/detail";
+import { exportEnglishMarkdown, loadEnglishItemDetail } from "@aihot/backend/publication/detail-en";
 import { loadPool, SearchBusyError } from "@aihot/backend/publication/pool";
+import { loadEnglishPool } from "@aihot/backend/publication/pool-en";
+import { englishItemStates } from "@aihot/backend/publication/localizations";
+import { englishHot, englishHotBoard, englishHotStrip } from "@aihot/backend/publication/agent-en";
 import { loadTimeline } from "@aihot/backend/publication/timeline";
 import { loadStoryFollowups } from "@aihot/backend/publication/followups";
 import { loadGroupReports } from "@aihot/backend/publication/groups";
@@ -17,7 +21,8 @@ import { itemAvailability } from "@aihot/backend/publication/availability";
 import { listTopicSummaries, loadTopicPage, topicBrowseLinks } from "@aihot/backend/publication/topics";
 import { registerFeedback } from "./feedback.ts";
 import { loadHot, loadStoryDetail, resolveStory } from "@aihot/backend/publication/stories";
-import { listReports, loadReport, reportNavigation, loadReportNavigation, loadReportMonth, type ReportKind } from "@aihot/backend/publication/reports";
+import { loadEnglishStoryDetail } from "@aihot/backend/publication/story-detail-en";
+import { listReports, listEnglishReports, loadReport, loadEnglishReportDetail, reportNavigation, loadReportNavigation, loadReportMonth, type ReportKind } from "@aihot/backend/publication/reports";
 import { looseQuery, sendJsonWithEtag, sendProblem } from "../http/respond.ts";
 
 type Handler = (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
@@ -65,49 +70,85 @@ export function registerSite(app: FastifyInstance) {
     const q = looseQuery(req);
     const filters = parseFilters(q);
     const limit = Math.min(Math.max(Number(q.limit) || 20, 1), 40);
+    const lang = q.lang;
+    if (lang && lang !== "en" && lang !== "zh-CN") throw new BadRequest("Unsupported language");
+    if (lang === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "English site unavailable", cacheControl: "no-store" });
     const unfiltered = filters.channel === "all" && !filters.category && !filters.tag && !q.cursor;
     const [data, hot] = await Promise.all([
-      loadTimeline({ ...filters, cursor: q.cursor || null, limit }),
-      unfiltered ? loadHotStrip() : null,
+      loadTimeline({ ...filters, cursor: q.cursor || null, limit, lang: lang === "en" ? "en" : "zh-CN" }),
+      unfiltered ? (lang === "en" ? englishHotStrip() : loadHotStrip()) : null,
     ]);
     // Any cache in front and the home page built from this answer share one absolute deadline.
-    reply.header("X-Accel-Expires", `@${Math.floor(Date.now() / 1000) + 60}`);
-    return sendJsonWithEtag(req, reply, { ...data, hot }, { etagPrefix: "tl", cacheControl: "public, max-age=60, s-maxage=60" });
+    reply.header("X-Accel-Expires", lang === "en" ? "0" : `@${Math.floor(Date.now() / 1000) + 60}`);
+    return sendJsonWithEtag(req, reply, { ...data, hot }, { etagPrefix: lang === "en" ? "tl-en" : "tl", cacheControl: lang === "en" ? "no-store" : "public, max-age=60, s-maxage=60" });
   }));
 
   app.get("/api/site/pool", siteHandler(async (req, reply) => {
     const q = looseQuery(req);
+    if (q.lang && q.lang !== "zh-CN" && q.lang !== "en") throw new BadRequest("Unsupported language");
     const filters = parseFilters(q);
     const page = Math.min(Math.max(Number(q.page) || 1, 1), 50);
     const search = q.q?.trim() ? q.q.trim().slice(0, 200) : null;
     const tab = q.tab === "relevance" ? "relevance" : "time";
+    if (q.lang === "en") {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "English site unavailable", cacheControl: "no-store" });
+      return sendJsonWithEtag(req, reply, await loadEnglishPool({ ...filters, q: search, tab, page }), { etagPrefix: "pool-en", cacheControl: "no-store" });
+    }
     return sendJsonWithEtag(req, reply, await loadPool({ ...filters, q: search, tab, page }), { etagPrefix: "pool", cacheControl: "public, max-age=60, s-maxage=60" });
   }));
 
   app.get("/api/site/items/:id", siteHandler(async (req, reply) => {
     const id = (req.params as { id: string }).id;
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "item not found" });
-    const result = await loadItemDetail(id);
+    const query = looseQuery(req);
+    const lang = query.lang;
+    if (query.body !== undefined && query.body !== "translation") throw new BadRequest("Unsupported body version");
+    const translatedMode = query.body === "translation";
+    if (lang && lang !== "zh-CN" && lang !== "en") throw new BadRequest("Unsupported language");
+    if (lang === "en") {
+      reply.header("X-Robots-Tag", "noindex");
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "item not found", cacheControl: "no-store" });
+      const item = await loadEnglishItemDetail(id, false, new Date(), null, translatedMode);
+      if (!item) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "item not found", cacheControl: "no-store" });
+      if (item.indexable) reply.removeHeader("X-Robots-Tag");
+      return sendJsonWithEtag(req, reply, item, { etagPrefix: "item-en", cacheControl: "no-store" });
+    }
+    const result = await loadItemDetail(id, translatedMode ? "translation" : "zh");
     if (result.kind === "not_found") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "item not found", cacheControl: "public, max-age=60" });
-    return sendJsonWithEtag(req, reply, result.item, { etagPrefix: "item", cacheControl: "public, max-age=60, s-maxage=60" });
+    return sendJsonWithEtag(req, reply, result.item, { etagPrefix: "item", cacheControl: "no-store" });
   }));
 
   app.get("/api/site/items/:id/original", siteHandler(async (req, reply) => {
     const id = (req.params as { id: string }).id;
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "item not found" });
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "zh-CN" && lang !== "en") throw new BadRequest("Unsupported language");
+    if (lang === "en") {
+      reply.header("X-Robots-Tag", "noindex");
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "item not found", cacheControl: "no-store" });
+      const item = await loadEnglishItemDetail(id, true);
+      if (!item) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "item not found", cacheControl: "no-store" });
+      return sendJsonWithEtag(req, reply, item, { etagPrefix: "item-original-en", cacheControl: "no-store" });
+    }
     const result = await loadItemDetail(id, "original");
     if (result.kind === "not_found") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "item not found", cacheControl: "public, max-age=60" });
-    return sendJsonWithEtag(req, reply, result.item, { etagPrefix: "item-original", cacheControl: "public, max-age=60, s-maxage=60" });
+    return sendJsonWithEtag(req, reply, result.item, { etagPrefix: "item-original", cacheControl: "no-store" });
   }));
 
   app.get("/api/site/stories/:publicId/followups", siteHandler(async (req, reply) => {
-    const result = await loadStoryFollowups((req.params as { publicId: string }).publicId);
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "en" && lang !== "zh-CN") throw new BadRequest("Unsupported language");
+    if (lang === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "story not found", cacheControl: "no-store" });
+    const result = await loadStoryFollowups((req.params as { publicId: string }).publicId, new Date(), lang === "en" ? "en" : "zh-CN");
     if (!result) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "story not found" });
     return reply.header("Cache-Control", "no-store").send(result);
   }));
 
   app.get("/api/site/groups/:factId/reports", siteHandler(async (req, reply) => {
-    const data = await loadGroupReports({ factPublicId: (req.params as { factId: string }).factId, ...parseFilters(looseQuery(req)) });
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "en" && lang !== "zh-CN") throw new BadRequest("Unsupported language");
+    if (lang === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "group unavailable", cacheControl: "no-store" });
+    const data = await loadGroupReports({ factPublicId: (req.params as { factId: string }).factId, ...parseFilters(looseQuery(req)), lang: lang === "en" ? "en" : "zh-CN" });
     if (!data) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "reading group unavailable" });
     return reply.header("Cache-Control", "no-store").send(data);
   }));
@@ -119,44 +160,102 @@ export function registerSite(app: FastifyInstance) {
   }));
 
   app.get("/api/site/stats", siteHandler(async (req, reply) => {
-    return sendJsonWithEtag(req, reply, await loadSiteStats(), { etagPrefix: "stats", cacheControl: "public, max-age=300, s-maxage=300" });
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "en" && lang !== "zh-CN") throw new BadRequest("Unsupported language");
+    if (lang === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "not found", cacheControl: "no-store" });
+    const stats = await loadSiteStats();
+    if (lang === "en") {
+      const states = await englishItemStates(stats.latest.map(item => item.id), new Date());
+      const latest = stats.latest.flatMap(item => { const state = states.get(item.id); return state?.status === "ready" ? [{ ...item, title: state.copy.title }] : []; });
+      return sendJsonWithEtag(req, reply, { ...stats, latest }, { etagPrefix: "stats-en", cacheControl: "no-store" });
+    }
+    return sendJsonWithEtag(req, reply, stats, { etagPrefix: "stats", cacheControl: "public, max-age=300, s-maxage=300" });
   }));
 
   app.get("/api/site/changelog", siteHandler(async (req, reply) => {
-    return sendJsonWithEtag(req, reply, loadChangelog(), { etagPrefix: "changelog", cacheControl: "public, max-age=300, s-maxage=300" });
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "en" && lang !== "zh-CN") throw new BadRequest("unsupported language");
+    if (lang === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, {
+      status: 404, code: "not_found", detail: "not found", cacheControl: "no-store",
+    });
+    return sendJsonWithEtag(req, reply, loadChangelog(lang === "en" ? "en" : "zh-CN"), {
+      etagPrefix: lang === "en" ? "changelog-en" : "changelog",
+      cacheControl: lang === "en" ? "no-store" : "public, max-age=300, s-maxage=300",
+    });
   }));
 
   app.get("/api/site/items/availability", siteHandler(async (req, reply) => {
-    const ids = (looseQuery(req).ids ?? "").split(",").filter(Boolean);
+    const query = looseQuery(req);
+    const ids = (query.ids ?? "").split(",").filter(Boolean);
+    if (query.lang === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") {
+      reply.header("X-Robots-Tag", "noindex");
+      return sendProblem(req, reply, { status: 404, code: "not_found", detail: "English content unavailable", cacheControl: "no-store" });
+    }
+    if (query.lang && query.lang !== "zh-CN" && query.lang !== "en") {
+      return sendProblem(req, reply, { status: 400, code: "invalid_request", detail: "Unsupported language", cacheControl: "no-store" });
+    }
     reply.header("Cache-Control", "no-store");
-    return reply.send(await itemAvailability(ids));
+    return reply.send(await itemAvailability(ids, query.lang === "en" ? "en" : "zh-CN"));
   }));
 
   app.get("/api/site/topics", siteHandler(async (req, reply) => {
-    return sendJsonWithEtag(req, reply, await listTopicSummaries(), { etagPrefix: "topics", cacheControl: "public, max-age=300, s-maxage=300" });
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "en" && lang !== "zh-CN") throw new BadRequest("unsupported language");
+    if (lang === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "not found", cacheControl: "no-store" });
+    return sendJsonWithEtag(req, reply, await listTopicSummaries(lang === "en" ? "en" : "zh-CN"), {
+      etagPrefix: lang === "en" ? "topics-en" : "topics", cacheControl: lang === "en" ? "no-store" : "public, max-age=300, s-maxage=300",
+    });
   }));
 
   app.get('/api/site/search/suggestions', siteHandler(async (req, reply) => {
-    const body: SearchSuggestions = { topics: topicBrowseLinks(), hot: await hotSearchLinks() };
-    return sendJsonWithEtag(req, reply, body, { etagPrefix: 'suggestions', cacheControl: 'public, max-age=30, s-maxage=30, must-revalidate' });
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "en" && lang !== "zh-CN") throw new BadRequest("unsupported language");
+    if (lang === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "not found", cacheControl: "no-store" });
+    const body: SearchSuggestions = { topics: topicBrowseLinks(lang === "en" ? "en" : "zh-CN"), hot: lang === "en" ? [] : await hotSearchLinks() };
+    return sendJsonWithEtag(req, reply, body, { etagPrefix: lang === "en" ? "suggestions-en" : "suggestions",
+      cacheControl: lang === "en" ? "no-store" : "public, max-age=30, s-maxage=30, must-revalidate" });
   }));
 
   app.get("/api/site/topics/:slug", siteHandler(async (req, reply) => {
     const slug = (req.params as { slug: string }).slug;
-    const data = await loadTopicPage(slug, Number(looseQuery(req).page ?? 1));
-    if (!data) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "topic page not found", cacheControl: "public, max-age=60" });
-    return sendJsonWithEtag(req, reply, data, { etagPrefix: "topic", cacheControl: "public, max-age=60, s-maxage=60" });
+    const query = looseQuery(req);
+    if (query.lang && query.lang !== "en" && query.lang !== "zh-CN") throw new BadRequest("unsupported language");
+    if (query.lang === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "not found", cacheControl: "no-store" });
+    const data = await loadTopicPage(slug, Number(query.page ?? 1), undefined, query.lang === "en" ? "en" : "zh-CN");
+    if (!data) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "topic page not found",
+      cacheControl: query.lang === "en" ? "no-store" : "public, max-age=60" });
+    return sendJsonWithEtag(req, reply, data, { etagPrefix: query.lang === "en" ? "topic-en" : "topic",
+      cacheControl: query.lang === "en" ? "no-store" : "public, max-age=60, s-maxage=60" });
   }));
 
   registerFeedback(app);
 
   app.get("/api/site/hot", siteHandler(async (req, reply) => {
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "zh-CN" && lang !== "en") throw new BadRequest("Unsupported language");
+    if (lang === "en") {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "English site unavailable", cacheControl: "no-store" });
+      return sendJsonWithEtag(req, reply, await englishHotBoard(), { etagPrefix: "hot-en", cacheControl: "no-store" });
+    }
     const data = await loadHot();
     return sendJsonWithEtag(req, reply, data, { etagPrefix: "hot", cacheControl: "public, max-age=30, s-maxage=30" });
   }));
 
   app.get("/api/site/stories/:publicId", siteHandler(async (req, reply) => {
     const publicId = (req.params as { publicId: string }).publicId;
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "zh-CN" && lang !== "en") throw new BadRequest("Unsupported language");
+    if (lang === "en") {
+      reply.header("X-Robots-Tag", "noindex");
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "story not found", cacheControl: "no-store" });
+      const found = await resolveStory(publicId);
+      if (found.kind === "merged") return reply.code(308).header("Location", `/api/site/stories/${found.target}?lang=en`).header("Cache-Control", "no-store").send({ mergedInto: found.target });
+      if (found.kind === "not_found") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "story not found", cacheControl: "no-store" });
+      const translated = await loadEnglishStoryDetail(found.storyId);
+      if (!translated) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "story not found", cacheControl: "no-store" });
+      reply.removeHeader("X-Robots-Tag");
+      return sendJsonWithEtag(req, reply, translated, { etagPrefix: "story-en", cacheControl: "no-store" });
+    }
     const found = await resolveStory(publicId);
     if (found.kind === "merged") {
       return reply.code(308).header("Location", `/api/site/stories/${found.target}`).header("Cache-Control", "public, max-age=300").send({ mergedInto: found.target });
@@ -170,6 +269,15 @@ export function registerSite(app: FastifyInstance) {
   app.get("/api/site/reports/:kind", siteHandler(async (req, reply) => {
     const kind = (req.params as { kind: string }).kind;
     if (!["daily", "weekly", "monthly"].includes(kind)) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "unknown report kind" });
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "zh-CN" && lang !== "en") throw new BadRequest("Unsupported language");
+    if (lang === "en") {
+      reply.header("X-Robots-Tag", "noindex");
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "reports not found", cacheControl: "no-store" });
+      const body: ReportIndexResponse = { kind: kind as ReportKind, items: await listEnglishReports(kind as ReportKind) };
+      reply.removeHeader("X-Robots-Tag");
+      return sendJsonWithEtag(req, reply, body, { etagPrefix: "reports-en", cacheControl: "no-store" });
+    }
     const body: ReportIndexResponse = { kind: kind as ReportKind, items: await listReports(kind as ReportKind) };
     return sendJsonWithEtag(req, reply, body, { etagPrefix: "reports", cacheControl: "public, max-age=60, s-maxage=60" });
   }));
@@ -178,6 +286,17 @@ export function registerSite(app: FastifyInstance) {
   app.get("/api/site/reports/:kind/latest-page", siteHandler(async (req, reply) => {
     const kind = (req.params as { kind: string }).kind;
     if (!["daily", "weekly", "monthly"].includes(kind)) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "unknown report kind" });
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "zh-CN" && lang !== "en") throw new BadRequest("Unsupported language");
+    if (lang === "en") {
+      reply.header("X-Robots-Tag", "noindex");
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "reports not found", cacheControl: "no-store" });
+      const index = await listEnglishReports(kind as ReportKind);
+      const report = index[0] ? await loadEnglishReportDetail(kind as ReportKind, index[0].key) : null;
+      const body: ReportLatestPage = { index: reportNavigation(kind as ReportKind, index, report?.key ?? ""), report };
+      reply.removeHeader("X-Robots-Tag");
+      return sendJsonWithEtag(req, reply, body, { etagPrefix: "report-latest-en", cacheControl: "no-store" });
+    }
     const index = await listReports(kind as ReportKind);
     const report = index[0] ? await loadReport(kind as ReportKind, index[0].key) : null;
     const body: ReportLatestPage = { index: reportNavigation(kind as ReportKind, index, report?.key ?? ""), report };
@@ -187,6 +306,12 @@ export function registerSite(app: FastifyInstance) {
   app.get("/api/site/reports/:kind/navigation/:key", siteHandler(async (req, reply) => {
     const { kind, key } = req.params as { kind: string; key: string };
     if (!["daily", "weekly", "monthly"].includes(kind) || !/^\d{4}-(\d{2}(-\d{2})?|W\d{2})$/.test(key)) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "report not found" });
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "en" && lang !== "zh-CN") throw new BadRequest("Unsupported language");
+    if (lang === "en") {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "reports not found", cacheControl: "no-store" });
+      return sendJsonWithEtag(req, reply, { items: reportNavigation(kind as ReportKind, await listEnglishReports(kind as ReportKind), key) }, { etagPrefix: "report-navigation-en", cacheControl: "no-store" });
+    }
     const body: ReportNavigationResponse = { items: await loadReportNavigation(kind as ReportKind, key) };
     return sendJsonWithEtag(req, reply, body, { etagPrefix: "report-navigation", cacheControl: "public, max-age=60, s-maxage=60" });
   }));
@@ -194,6 +319,12 @@ export function registerSite(app: FastifyInstance) {
   app.get("/api/site/reports/daily/months/:month", siteHandler(async (req, reply) => {
     const { month } = req.params as { month: string };
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "month not found" });
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "en" && lang !== "zh-CN") throw new BadRequest("Unsupported language");
+    if (lang === "en") {
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "reports not found", cacheControl: "no-store" });
+      return sendJsonWithEtag(req, reply, { items: (await listEnglishReports("daily")).filter(entry => entry.key.startsWith(month)) }, { etagPrefix: "report-month-en", cacheControl: "no-store" });
+    }
     const body: ReportNavigationResponse = { items: await loadReportMonth("daily", month) };
     return sendJsonWithEtag(req, reply, body, { etagPrefix: "report-month", cacheControl: "public, max-age=60, s-maxage=60" });
   }));
@@ -202,6 +333,16 @@ export function registerSite(app: FastifyInstance) {
     const { kind, key } = req.params as { kind: string; key: string };
     if (!["daily", "weekly", "monthly"].includes(kind) || !/^\d{4}-(\d{2}(-\d{2})?|W\d{2})$/.test(key)) {
       return sendProblem(req, reply, { status: 404, code: "not_found", detail: "report not found" });
+    }
+    const lang = looseQuery(req).lang;
+    if (lang && lang !== "zh-CN" && lang !== "en") throw new BadRequest("Unsupported language");
+    if (lang === "en") {
+      reply.header("X-Robots-Tag", "noindex");
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return sendProblem(req, reply, { status: 404, code: "not_found", detail: "report not found", cacheControl: "no-store" });
+      const translated = await loadEnglishReportDetail(kind as ReportKind, key);
+      if (!translated) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "report not found", cacheControl: "no-store" });
+      reply.removeHeader("X-Robots-Tag");
+      return sendJsonWithEtag(req, reply, translated, { etagPrefix: "report-en", cacheControl: "no-store" });
     }
     const data = await loadReport(kind as ReportKind, key);
     if (!data) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "report not found", cacheControl: "public, max-age=60" });
@@ -217,8 +358,22 @@ export function registerSite(app: FastifyInstance) {
     return reply
       .header("Content-Type", "text/markdown; charset=utf-8")
       .header("Content-Disposition", `attachment; filename="${md.filename}"`)
-      .header("Cache-Control", "public, max-age=300, s-maxage=300")
+      .header("Cache-Control", "no-store")
       .header("X-Robots-Tag", "noindex")
+      .send(md.body);
+  }));
+
+  app.get("/en/items/:id/markdown", siteHandler(async (req, reply) => {
+    reply.header("X-Robots-Tag", "noindex");
+    const id = (req.params as { id: string }).id;
+    if (process.env.ENGLISH_PUBLIC_ENABLED !== "true" || !/^[a-zA-Z0-9_-]{1,80}$/.test(id)) {
+      return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
+    }
+    const md = await exportEnglishMarkdown(id);
+    if (!md) return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
+    return reply.header("Content-Type", "text/markdown; charset=utf-8")
+      .header("Content-Disposition", `attachment; filename="${md.filename}"`)
+      .header("Cache-Control", "no-store")
       .send(md.body);
   }));
 }

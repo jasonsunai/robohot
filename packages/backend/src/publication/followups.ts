@@ -1,5 +1,6 @@
 // "事件后续" on an article page: the news facts of its event that made 精选, newest first.
 import type { StoryFollowupsResponse } from "@aihot/contracts/site";
+import { englishItemStates } from "./localizations.ts";
 import { sql } from "../db.ts";
 import { pickRepresentative, REPRESENTATIVE_COLUMNS, type RepresentativeIdentity } from "./representative.ts";
 import { publicSourceName } from "./rules.ts";
@@ -16,15 +17,17 @@ type Member = RepresentativeIdentity & {
  * Each fact of the story with a selected report still evidence of it: its representative, the facts
  * ordered by when they first appeared. Null for an unknown or merged story, or one without any.
  */
-export async function loadStoryFollowups(storyPublicId: string, now = new Date()): Promise<StoryFollowupsResponse | null> {
+export async function loadStoryFollowups(storyPublicId: string, now = new Date(), lang: "en" | "zh-CN" = "zh-CN"): Promise<StoryFollowupsResponse | null> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(storyPublicId)) return null;
   const members = await sql<Member[]>`
     SELECT p.fact_id, f.public_id AS fact_public_id, p.article_id AS id, p.title, s.name AS source_name,
       p.body_mode, p.score, p.timeline_at, p.sort_at, ${REPRESENTATIVE_COLUMNS}
     FROM stories st JOIN publications p ON p.story_id = st.id JOIN sources s ON s.id = p.source_id JOIN facts f ON f.id = p.fact_id
     WHERE st.public_id = ${storyPublicId} AND st.merged_into IS NULL AND ${selectedCondition(now)} AND ${ownFactEvidenceCondition()}`;
+  const english = lang === "en" ? await englishItemStates(members.map(member => member.id), now) : null;
+  const ready = members.filter(member => !english || english.get(member.id)?.status === "ready");
   const byFact = new Map<number, Member[]>();
-  for (const m of members) byFact.set(m.fact_id, [...(byFact.get(m.fact_id) ?? []), m]);
+  for (const m of ready) byFact.set(m.fact_id, [...(byFact.get(m.fact_id) ?? []), m]);
   if (byFact.size === 0) return null;
   const facts = [...byFact.values()]
     .map((reports) => ({
@@ -36,7 +39,7 @@ export async function loadStoryFollowups(storyPublicId: string, now = new Date()
   return {
     items: facts.slice(0, SHOWN).map(({ factId, representative: r }) => ({
       factId,
-      representative: { id: r.id, title: r.title, source: { name: publicSourceName(r.source_name) }, timelineAt: r.timeline_at.toISOString() },
+      representative: { id: r.id, title: (() => { const state = english?.get(r.id); return state?.status === "ready" ? state.copy.title : r.title; })(), source: { name: publicSourceName(r.source_name) }, timelineAt: r.timeline_at.toISOString() },
     })),
     more: facts.length > SHOWN,
   };

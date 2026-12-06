@@ -23,7 +23,10 @@ export class BudgetExceededError extends Error {
   }
 }
 
-export class ReceiptBusyError extends Error {}
+export class ReceiptBusyError extends Error {
+  readonly receiptId?: number;
+  constructor(message: string, receiptId?: number) { super(message); this.receiptId = receiptId; }
+}
 
 export class ReceiptUnknownError extends Error {
   readonly receiptId: number;
@@ -35,6 +38,7 @@ export class ReceiptUnknownError extends Error {
 
 /** Raised by a call when the provider clearly did not accept (and will not bill) the request. */
 export class ProviderRejectedError extends Error {
+  receiptId?: number;
   readonly status: number | null;
   readonly retryable: boolean;
   constructor(message: string, status: number | null, retryable: boolean) {
@@ -156,7 +160,7 @@ export async function paidRequest(req: ReceiptRequest, call: () => Promise<CallO
   });
 
   if (claimed.kind === "reuse") return { receiptId: claimed.row.id, response: claimed.row.response, reused: true };
-  if (claimed.kind === "busy") throw new ReceiptBusyError(`Receipt ${claimed.row.id} is in flight`);
+  if (claimed.kind === "busy") throw new ReceiptBusyError(`Receipt ${claimed.row.id} is in flight`, claimed.row.id);
   if (claimed.kind === "unknown") {
     throw new ReceiptUnknownError(claimed.row.id, `Receipt ${claimed.row.id} has an unknown outcome; it is released once automatically, then from the admin`);
   }
@@ -176,6 +180,7 @@ export async function paidRequest(req: ReceiptRequest, call: () => Promise<CallO
     });
     // The first transport failure needs the same durable identity as a later unknown-result retry.
     if (status === "unknown") throw new ReceiptUnknownError(receiptId, message, { cause: error });
+    if (error instanceof ProviderRejectedError) error.receiptId = receiptId;
     throw error;
   }
 
@@ -244,11 +249,17 @@ export async function releaseUnknownReceipt(db: Db, id: number, error: string): 
   return released ?? null;
 }
 
-export async function completeReceipt(db: Db, receiptId: number): Promise<void> {
+export async function completeReceipt(db: Db, receiptId: number, storedElsewhere?: string): Promise<void> {
+  if (storedElsewhere) await db`UPDATE receipts SET response = response - ${storedElsewhere}::text WHERE id = ${receiptId}`;
   await db`UPDATE receipts SET status = 'completed', completed_at = coalesce(completed_at, now()), updated_at = now() WHERE id = ${receiptId}`;
 }
 
 /** Marks a received response that could not be used (e.g. unparsable) so a fresh attempt can be made. */
 export async function rejectReceivedResponse(receiptId: number, reason: string): Promise<void> {
-  await sql`UPDATE receipts SET status = 'failed', error = ${reason.slice(0, 2000)}, updated_at = now() WHERE id = ${receiptId}`;
+  const message = reason.slice(0, 2000);
+  await sql.begin(async (tx) => {
+    await tx`UPDATE receipts SET status = 'failed', error = ${message}, updated_at = now() WHERE id = ${receiptId}`;
+    await tx`UPDATE receipt_attempts SET status = 'failed', error = ${message}, finished_at = coalesce(finished_at, now())
+      WHERE receipt_id = ${receiptId} AND attempt = (SELECT max(attempt) FROM receipt_attempts WHERE receipt_id = ${receiptId})`;
+  });
 }

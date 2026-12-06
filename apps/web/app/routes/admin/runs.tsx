@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { SITE } from "@aihot/site";
-import { Link, useFetcher } from "react-router";
+import { Link, useRevalidator, useRouteLoaderData } from "react-router";
 import { useEffect } from "react";
 import type { Route } from "./+types/runs";
-import type { AdminDeliveryIssue, AdminReceiptIssue, AdminRuns } from "@aihot/contracts/admin";
+import type { AdminDeliveryIssue, AdminNavCounts, AdminOperationReview, AdminReceiptIssue, AdminRuns } from "@aihot/contracts/admin";
 import { adminGet } from "../../lib/admin.server";
 import { useAdminAction } from "../../features/admin/action";
 import { ago, bj, duration, num } from "../../features/admin/format";
@@ -21,9 +21,12 @@ const STATE_LABEL: Record<string, string> = { created: "排队", retry: "等待�
 
 const PARTS = await loadParts((m) => m.admin?.runs);
 
+const receiptArticleId = (x: AdminReceiptIssue) => /^article:([\w-]+)@\d+$/.exec(x.subject ?? "")?.[1];
+
 export default function RunsAdmin({ loaderData }: Route.ComponentProps) {
-  const refresh = useFetcher<typeof loader>();
-  const r = refresh.data ?? loaderData;
+  const refresh = useRevalidator();
+  const r = loaderData;
+  const { counts } = useRouteLoaderData("admin-layout") as { counts: AdminNavCounts };
   const { run, pending } = useAdminAction();
   const [receipt, setReceipt] = useState<AdminReceiptIssue | null>(null);
   const [billed, setBilled] = useState("false");
@@ -31,10 +34,16 @@ export default function RunsAdmin({ loaderData }: Route.ComponentProps) {
   const [outcome, setOutcome] = useState<"sent" | "drop" | "resend">("sent");
   // Failure group to put back into processing ("" = every failure of the last 30 days).
   const [requeue, setRequeue] = useState<string | null>(null);
+  const [issue, setIssue] = useState<{ review: AdminOperationReview; title: string; detail: string; status: string; receipt?: AdminReceiptIssue; delivery?: AdminDeliveryIssue } | null>(null);
+  const inspect = (review: AdminOperationReview, title: string, detail: string, status: string, receipt?: AdminReceiptIssue, delivery?: AdminDeliveryIssue) => (
+    <Button size="sm" onClick={() => setIssue({ review, title, detail, status, receipt, delivery })}>{review.completed ? "查看核对记录" : "查看 / 核对"}</Button>
+  );
+  const unknownReceipts = r.receipts.issues.filter((x) => x.status === "unknown" && !x.review.completed);
+  const unknownDeliveries = r.deliveries.filter((x) => x.status === "unknown" && !x.review.completed);
 
   // Live view: refresh every 20 s while visible.
   useEffect(() => {
-    const t = setInterval(() => document.visibilityState === "visible" && refresh.state === "idle" && refresh.load("/admin/runs"), 20_000);
+    const t = setInterval(() => document.visibilityState === "visible" && refresh.state === "idle" && refresh.revalidate(), 20_000);
     return () => clearInterval(t);
   }, [refresh]);
 
@@ -46,6 +55,14 @@ export default function RunsAdmin({ loaderData }: Route.ComponentProps) {
 
   return (
     <AdminPage title="运行" subtitle={<>任务、队列、信源延迟与需要人工核对的回执和投递。每 20 秒自动刷新 · 最近检查 {bj(r.checkedAt)}</>}>
+      <Card className="mb-5" title={`运行红点：${num(counts.runs ?? 0)} 项待核对`} right={<Button size="sm" disabled={refresh.state !== "idle"} onClick={() => refresh.revalidate()}>刷新状态</Button>}>
+        <p className="text-[13px] text-ink-2">红点统计尚未核对的未知付费回执与投递。点击各行左侧「查看 / 核对」，填写备注并标记核对完成后减少；仅查看不会清除。核对记录不会改变实际失败结果，也不会触发重试。</p>
+        <div className="mt-3 flex flex-wrap gap-4 text-[13px] text-accent">
+          <a href="#receipt-issues">查看付费回执（本页待核对 {num(unknownReceipts.length)} 项）</a>
+          <a href="#delivery-issues">查看投递（本页待核对 {num(unknownDeliveries.length)} 项）</a>
+          {failing.length > 0 && <a href="#scheduled-jobs">查看失败的定时任务（{num(failing.length)} 项）</a>}
+        </div>
+      </Card>
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat
           label="worker"
@@ -53,9 +70,9 @@ export default function RunsAdmin({ loaderData }: Route.ComponentProps) {
           hint={worker ? `${worker.host} · 心跳 ${ago(worker.at)}` : "worker 未上报心跳"}
         />
         <Stat label="队列积压" value={num(queued)} tone={queued > 500 ? "warn" : undefined} hint="排队与等待重试" />
-        <Stat label="失败的定时任务" value={num(failing.length)} tone={failing.length ? "bad" : "ok"} hint="最近一次运行失败" />
-        <Stat label="回执结果未知" value={num(r.receipts.issues.filter((x) => x.status === "unknown").length)} tone={r.receipts.issues.some((x) => x.status === "unknown") ? "bad" : "ok"} hint={`7 天 ${num(Object.values(r.receipts.counts).reduce((a, b) => a + b, 0))} 次付费请求`} />
-        <Stat label="投递待核实" value={num(r.deliveries.filter((d) => d.status === "unknown").length)} tone={r.deliveries.some((d) => d.status === "unknown") ? "bad" : "ok"} />
+        <Stat label="失败的定时任务" value={num(failing.length)} tone={failing.length ? "bad" : "ok"} hint="最近一次运行失败；核对不改变执行结果" />
+        <Stat label="未知回执待核对" value={num(unknownReceipts.length)} tone={unknownReceipts.length ? "bad" : "ok"} hint={`7 天 ${num(Object.values(r.receipts.counts).reduce((a, b) => a + b, 0))} 次付费请求`} />
+        <Stat label="投递待核实" value={num(unknownDeliveries.length)} tone={unknownDeliveries.length ? "bad" : "ok"} />
       </div>
 
       {r.grouping.waiting > 0 && (
@@ -89,14 +106,17 @@ export default function RunsAdmin({ loaderData }: Route.ComponentProps) {
             ]}
           />
         </Card>
-        <Card title="定时任务" pad={false} scrollable>
+        <Card id="scheduled-jobs" title="定时任务" pad={false} scrollable>
           <DataTable scrollable
             dense
             rows={r.jobs}
             rowKey={(j) => j.job}
             columns={[
+              { key: "a", label: "操作", render: (j) => inspect(j.review, `定时任务 ${j.job}`, `${j.job}\n开始：${bj(j.started_at, true)}\n${j.error ?? "无错误"}`, j.status) },
               { key: "j", label: "任务", render: (j) => <span className="font-mono text-[12.5px]">{j.job}</span> },
               { key: "s", label: "上次", render: (j) => <Badge tone={j.status === "ok" ? "ok" : j.status === "failed" ? "bad" : "muted"} title={j.error ?? undefined}>{j.status ?? "运行中"}</Badge> },
+              { key: "review", label: "核对", render: (j) => j.review.completed ? <Badge tone="ok">已核对</Badge> : j.status === "failed" ? "待核对" : "—" },
+              { key: "e", label: "错误", render: (j) => <span className="line-clamp-2 text-[12px] text-hot">{j.error}</span> },
               { key: "at", label: "时间", render: (j) => <Time at={j.started_at} /> },
               { key: "d", label: "耗时", align: "right", render: (j) => duration(j.started_at, j.finished_at) },
               { key: "f", label: "24h 失败", align: "right", render: (j) => (j.failed_24h ? <span className="text-hot">{j.failed_24h}/{j.runs_24h}</span> : `0/${j.runs_24h}`) },
@@ -112,7 +132,9 @@ export default function RunsAdmin({ loaderData }: Route.ComponentProps) {
             rows={r.failedJobs}
             rowKey={(j) => j.name}
             columns={[
+              { key: "a", label: "操作", render: (j) => inspect(j.review, `队列 ${j.name}`, `24 小时失败：${j.failed}\n最近错误：${j.last_output ?? "无详情"}`, "failed") },
               { key: "n", label: "队列", render: (j) => <span className="font-mono text-[12.5px]">{j.name}</span> },
+              { key: "review", label: "核对", render: (j) => j.review.completed ? <Badge tone="ok">已核对</Badge> : "待核对" },
               { key: "c", label: "失败", align: "right", render: (j) => num(j.failed) },
               { key: "l", label: "最近", render: (j) => <Time at={j.last} /> },
               { key: "o", label: "最近错误", render: (j) => <span className="line-clamp-2 font-mono text-[11.5px] text-ink-3">{j.last_output}</span> },
@@ -121,35 +143,42 @@ export default function RunsAdmin({ loaderData }: Route.ComponentProps) {
         </Card>
       )}
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-2">
-        <Card title="需要核对的付费回执" right={<span>{Object.entries(r.receipts.counts).map(([k, v]) => `${k} ${v}`).join(" · ")}</span>} pad={false} scrollable>
+      <div className="mt-5 grid gap-5">
+        <Card id="receipt-issues" title="需要核对的付费回执" right={<span>{Object.entries(r.receipts.counts).map(([k, v]) => `${k} ${v}`).join(" · ")}</span>} pad={false} scrollable>
+          <p className="px-4 py-3 text-[13px] text-ink-3">点击左侧「查看 / 核对」查看完整错误并记录核对结果，failed 也可核对。标记完成不会重新请求；需要恢复处理时，另选「核对并放行重试」，可能产生新的费用。最多展示 40 条。</p>
           <DataTable scrollable
             dense
             rows={r.receipts.issues}
             rowKey={(x) => x.id}
             empty="没有待处理的回执"
             columns={[
+              { key: "a", label: "操作", render: (x) => inspect(x.review, `回执 #${x.id}`, `服务：${x.service} ${x.model ?? ""}\n用途：${x.purpose}\n对象：${x.subject ?? "—"}\n状态：${x.status}\n尝试：${x.attempts} 次\n最后变化：${bj(x.updated_at, true)}\n\n${x.error ?? "无错误详情"}`, x.status, x) },
               { key: "id", label: "回执", render: (x) => <span className="num">#{x.id}</span> },
-              { key: "s", label: "状态", render: (x) => <Badge tone={x.status === "unknown" ? "bad" : "warn"}>{x.status}</Badge> },
+              { key: "s", label: "请求结果", render: (x) => <Badge tone={x.status === "unknown" ? "bad" : "warn"}>{x.status === "unknown" ? "结果未知" : x.status}</Badge> },
+              { key: "review", label: "核对", render: (x) => x.review.completed ? <Badge tone="ok">已核对</Badge> : "待核对" },
               { key: "w", label: "服务", render: (x) => <span className="whitespace-nowrap">{x.service}{x.model ? ` · ${x.model}` : ""}</span> },
-              { key: "p", label: "用途", render: (x) => (x.subject && /^[\w-]{10,}$/.test(x.subject) && x.purpose.includes("analy") ? <Link className="text-accent" to={`/admin/content/${x.subject}`}>{x.purpose}</Link> : x.purpose) },
+              { key: "p", label: "用途 / 文章", render: (x) => {
+                const articleId = receiptArticleId(x);
+                return articleId ? <Link className="text-accent" to={`/admin/content/${articleId}`}>{x.purpose} · 查看文章</Link> : x.purpose;
+              } },
+              { key: "at", label: "最后变化", render: (x) => <Time at={x.updated_at} /> },
               { key: "e", label: "错误", render: (x) => <span className="line-clamp-2 text-[12px] text-ink-3" title={x.error ?? ""}>{x.error}</span> },
-              { key: "a", label: "", render: (x) => (x.status === "unknown" ? <Button size="sm" onClick={() => setReceipt(x)}>核对</Button> : null) },
             ]}
           />
         </Card>
-        <Card title="需要核实的投递" pad={false} scrollable>
+        <Card id="delivery-issues" title="需要核实的投递" pad={false} scrollable>
           <DataTable scrollable
             dense
             rows={r.deliveries}
             rowKey={(d) => d.id}
             empty="没有待核实的投递"
             columns={[
+              { key: "a", label: "操作", render: (d) => inspect(d.review, `投递 #${d.id}`, `目标：${d.target_key}\n内容：${d.subject_kind} ${d.subject_id}\n状态：${d.status}\n\n${d.response ?? "无响应详情"}`, d.status, undefined, d) },
               { key: "t", label: "目标", render: (d) => d.target_key },
-              { key: "s", label: "状态", render: (d) => <Badge tone={d.status === "unknown" ? "bad" : "warn"}>{d.status}</Badge> },
+              { key: "s", label: "状态", render: (d) => <Badge tone={d.status === "unknown" ? "bad" : "warn"}>{d.status === "unknown" ? "结果未知" : d.status}</Badge> },
+              { key: "review", label: "核对", render: (d) => d.review.completed ? <Badge tone="ok">已核对</Badge> : "待核对" },
               { key: "sub", label: "内容", render: (d) => (d.subject_kind === "selected" ? <Link className="text-accent" to={`/admin/content/${d.subject_id}`}>{d.subject_id}</Link> : `${d.subject_kind} ${d.subject_id}`) },
               { key: "at", label: "时间", render: (d) => <Time at={d.updated_at} /> },
-              { key: "a", label: "", render: (d) => <Button size="sm" onClick={() => setDelivery(d)}>处理</Button> },
             ]}
           />
         </Card>
@@ -206,9 +235,11 @@ export default function RunsAdmin({ loaderData }: Route.ComponentProps) {
             rows={r.timeline}
             rowKey={(t) => t.id}
             columns={[
+              { key: "a", label: "操作", render: (t) => inspect(t.review, `任务记录 #${t.id} · ${t.job}`, `${t.job}\n开始：${bj(t.started_at, true)}\n${t.error ?? "无错误"}`, t.status) },
               { key: "at", label: "开始", render: (t) => <span className="num whitespace-nowrap">{bj(t.started_at)}</span> },
               { key: "j", label: "任务", render: (t) => <span className="font-mono text-[12px]">{t.job}</span> },
               { key: "s", label: "结果", render: (t) => <Badge tone={t.status === "ok" ? "ok" : t.status === "failed" ? "bad" : "muted"} title={t.error ?? undefined}>{t.status ?? "运行中"}</Badge> },
+              { key: "review", label: "核对", render: (t) => t.review.completed ? <Badge tone="ok">已核对</Badge> : t.status === "failed" ? "待核对" : "—" },
               { key: "d", label: "耗时", align: "right", render: (t) => duration(t.started_at, t.finished_at) },
             ]}
           />
@@ -247,6 +278,23 @@ export default function RunsAdmin({ loaderData }: Route.ComponentProps) {
         </Card>
       )}
 
+      <ReasonDialog
+        open={!!issue}
+        title={`查看 / 核对：${issue?.title ?? ""}`}
+        description="标记核对完成只记录你的确认，不修改任务结果、不调用模型、不重新发送。新请求或新一轮失败需要重新核对。"
+        confirmLabel={issue?.review.completed || !["unknown", "failed"].includes(issue?.status ?? "") ? "关闭" : "标记核对完成"}
+        requireReason={!issue?.review.completed && ["unknown", "failed"].includes(issue?.status ?? "")}
+        showReason={!issue?.review.completed && ["unknown", "failed"].includes(issue?.status ?? "")}
+        busy={pending?.startsWith("review:")}
+        onClose={() => setIssue(null)}
+        onSubmit={async (note) => issue?.review.completed || !["unknown", "failed"].includes(issue?.status ?? "") ? true : (await run("POST", "/api/admin/runs/review", { kind: issue!.review.kind, id: issue!.review.id, version: issue!.review.version, note }, { label: `review:${issue!.review.kind}:${issue!.review.id}:${issue!.review.version}`, success: "已标记核对完成，未触发重试" })) !== null}
+      >
+        <pre className="max-h-[35vh] overflow-auto whitespace-pre-wrap break-words rounded-control bg-bg-sunk p-3 text-[12px]">{issue?.detail}</pre>
+        {issue?.review.completed && <p className="text-[13px] text-ok">已核对 · {bj(issue.review.completed.at, true)} · {issue.review.completed.actor}<br />{issue.review.completed.note}</p>}
+        {issue?.receipt && receiptArticleId(issue.receipt) && <Link className="block text-[13px] text-accent" to={`/admin/content/${receiptArticleId(issue.receipt)}`}>打开对应文章诊断</Link>}
+        {issue?.receipt?.status === "unknown" && <Button size="sm" onClick={() => { setReceipt(issue.receipt!); setBilled("false"); setIssue(null); }}>核对并放行重试</Button>}
+        {issue?.delivery && ["unknown", "failed"].includes(issue.status) && <Button size="sm" onClick={() => { setDelivery(issue.delivery!); setOutcome("sent"); setIssue(null); }}>处理投递结果</Button>}
+      </ReasonDialog>
       <ReasonDialog
         open={!!receipt}
         title={`核对回执 #${receipt?.id ?? ""}`}

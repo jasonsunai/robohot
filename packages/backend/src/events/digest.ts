@@ -1,5 +1,6 @@
 // Story digest: rewritten incrementally as reports arrive; contradictions with earlier reporting are
 // stated explicitly. Latest progress is bound to a current public report, not generated independently.
+import { enqueueStoryTranslation } from "../jobs/story-translation.ts";
 import { z } from "zod";
 import { modelFor } from "../editorial/models.ts";
 import { beijingDate, beijingTime } from "@aihot/contracts/time";
@@ -90,6 +91,7 @@ export async function composeStoryDigest(storyId: number, opts: { rewrite?: bool
                version = ${version}, updated_at = now()
              WHERE id = ${storyId}`;
     if (res.receiptId !== null) await completeReceipt(tx, res.receiptId);
+    await enqueueStoryTranslation(tx, storyId);
     return true;
   });
   return updated ? { updated: true, version } : { updated: false };

@@ -5,18 +5,26 @@ import { ServerRouter, type EntryContext } from "react-router";
 import { renderToPipeableStream, type RenderToPipeableStreamOptions } from "react-dom/server";
 import { isbot } from "isbot";
 import { handleError } from "./lib/errors.server.ts";
+import { I18nextProvider } from "react-i18next";
+import { initReactI18next } from "react-i18next";
+import { createInstance } from "i18next";
+import { localeFromPath } from "./lib/locale.ts";
+import { resources } from "./lib/i18n-resources.ts";
 
 export { handleError };
 export const streamTimeout = 5_000;
 
-export default function handleRequest(request: Request, responseStatusCode: number, responseHeaders: Headers, routerContext: EntryContext): Response | Promise<Response> {
+export default async function handleRequest(request: Request, responseStatusCode: number, responseHeaders: Headers, routerContext: EntryContext): Promise<Response> {
   if (request.method.toUpperCase() === "HEAD") return new Response(null, { status: responseStatusCode, headers: responseHeaders });
+  // EntryContext is not RouterContextProvider in RR8; initialize the same resources for this request.
+  const i18n = createInstance();
+  await i18n.use(initReactI18next).init({ resources, lng: localeFromPath(new URL(request.url).pathname), fallbackLng: "zh-CN", supportedLngs: ["zh-CN", "en"], interpolation: { escapeValue: false } });
   return new Promise((resolve, reject) => {
     let shellRendered = false;
     const userAgent = request.headers.get("user-agent");
     const ready: keyof RenderToPipeableStreamOptions = (userAgent && isbot(userAgent)) || routerContext.isSpaMode ? "onAllReady" : "onShellReady";
     const timer = setTimeout(() => abort(), streamTimeout + 1000);
-    const { pipe, abort } = renderToPipeableStream(<ServerRouter context={routerContext} url={request.url} />, {
+    const { pipe, abort } = renderToPipeableStream(<I18nextProvider i18n={i18n}><ServerRouter context={routerContext} url={request.url} /></I18nextProvider>, {
       [ready]() {
         shellRendered = true;
         const body = new PassThrough({ final(callback) { clearTimeout(timer); callback(); } });

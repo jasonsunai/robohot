@@ -24,6 +24,20 @@ function fixture(files: Record<string, string>) {
   return root;
 }
 
+test("migrations wait for a backup dump and stop without changing the schema on timeout", async () => {
+  const root = fixture({ "database/migrations/9010_backup.sql": "CREATE TABLE migration_backup_wait (id int);" });
+  await other`SET application_name = 'pg_dump'`;
+  try {
+    await assert.rejects(runMigrations(db, root, { backupWaitMs: 0 }), /pg_dump/);
+    assert.equal((await db`SELECT to_regclass('migration_backup_wait') AS name`)[0].name, null);
+    const release = setTimeout(() => { void other`SET application_name = 'migration-test'`.execute(); }, 100);
+    try { assert.equal(await runMigrations(db, root, { backupWaitMs: 3000 }), 1); }
+    finally { clearTimeout(release); }
+  } finally {
+    await other`SET application_name = 'migration-test'`;
+  }
+});
+
 test("unsafe later files and duplicate module names fail before any change", async () => {
   await assert.rejects(runMigrations(db, fixture({
     "database/migrations/9000_first.sql": "CREATE TABLE migration_never_created (id int);",

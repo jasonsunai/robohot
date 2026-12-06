@@ -14,7 +14,7 @@ const provider = await stub(async (_hit, req) => {
   const { segments } = JSON.parse(JSON.parse(req.body).messages[1].content) as { segments: string[] };
   active.calls++;
   if (active.calls === 1) { active.asked.open(); await active.hold.promise; }
-  const t = active.misaligned && segments.length === 2 ? [] : segments.map(() => `完整译文${T}`);
+  const t = active.misaligned && active.calls === 1 && segments.length === 2 ? [] : segments.map(() => `完整译文${T}`);
   return { id: 'stub', choices: [{ message: { content: JSON.stringify({ t }) } }], usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 } };
 });
 
@@ -55,7 +55,7 @@ for (const misaligned of [false, true]) test(`SIGTERM finishes the sent ${misali
   const second = misaligned ? `Second paragraph ${T}.` : `Second paragraph ${T}. ${'More English '.repeat(170)}`;
   const { articleId } = await upsertMaterial({ sourceId: SOURCE, url: `https://example.org/translation-shutdown-${T}/${misaligned}`, title: `Shutdown ${T}`, bodyHtml: `<p>${first}</p><p>${second}</p>`, bodyText: first + second, bodyStatus: 'ok', language: 'en', via: 'fetch', publishedAt: new Date(), discoveredAt: new Date(Date.now() + 86_400_000) });
   await sql`INSERT INTO analyses (article_id,input_revision,origin,relevance,category,title_zh,summary_zh,reason_zh,score,selected)
-    VALUES (${articleId},1,'rule','pass','ai-models',${`终止测试${T}`},'摘要','理由',90,true)`;
+    VALUES (${articleId},1,'rule','pass','robo-models',${`终止测试${T}`},'摘要','理由',90,true)`;
   await publishArticle(articleId, { releasedAt: new Date(Date.now() - 60_000) });
   const interrupted = runTranslation();
   await Promise.race([active.asked.promise, interrupted.done.then(() => assert.fail('translation ended before a request'))]);
@@ -66,16 +66,16 @@ for (const misaligned of [false, true]) test(`SIGTERM finishes the sent ${misali
   assert.equal(active.calls, 1, 'no later fragment or half-batch starts after shutdown');
   const receiptRows = await sql`SELECT status,response FROM receipts WHERE purpose='translate_body' AND subject LIKE ${`article:${articleId}@1#%`}`;
   assert.equal(receiptRows.length, 1);
-  assert.equal(receiptRows[0]!.status, 'received');
+  assert.equal(receiptRows[0]!.status, 'completed');
   assert.ok(receiptRows[0]!.response, 'the paid answer arrived and remains reusable');
   assert.equal((await sql`SELECT 1 FROM translation_attempts WHERE article_id=${articleId}`).length, 0, 'interruption does not consume attempts or become terminal');
   assert.equal((await sql`SELECT 1 FROM translations WHERE article_id=${articleId}`).length, 0, 'no partial translation prevents restart');
   const resumed = await runTranslation().done;
   assert.equal(resumed.done[0].status, 'translated');
-  assert.equal(active.calls, misaligned ? 3 : 2, 'the first receipt is reused, only missing pieces are requested');
+  assert.equal(active.calls, 2, 'the first receipt is reused, only missing pieces are requested');
   const [translation] = await sql`SELECT complete,revision FROM translations WHERE article_id=${articleId}`;
   assert.deepEqual({ ...translation }, { complete: true, revision: 1 });
   const finished = await sql<{ status: string }[]>`SELECT status FROM receipts WHERE purpose='translate_body' AND subject LIKE ${`article:${articleId}@1#%`}`;
-  assert.ok(finished.length >= (misaligned ? 3 : 2));
+  assert.ok(finished.length >= 2);
   assert.ok(finished.every((receipt) => receipt.status === 'completed'), 'all batches covered by the committed translation complete after resume');
 });

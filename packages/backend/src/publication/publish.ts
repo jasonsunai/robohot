@@ -1,3 +1,6 @@
+import { enqueueStoryTranslation } from "../jobs/story-translation.ts";
+import { syncArticleEventCopyTx } from "../events/copy.ts";
+import { enqueueArticleTranslations } from "../jobs/translation-enqueue.ts";
 // Publishing: derive the public projection of one article from its material, the latest judgement,
 // manual overrides and grouping, then record selected-set changes in the sync ledger.
 // Rebuilding only re-reads stored results; it never calls a model.
@@ -16,6 +19,8 @@ import {
   bodyModeOf, channelOf, displayTags, isIndexable, isPoolEligible, isSelectable, mayRedistribute, publicSourceName, type SourceFacts,
 } from "./rules.ts";
 import { latestCompositeCondition, ownFactEvidenceCondition } from "./scope.ts";
+import { syncEnglishLedger, syncEnglishQuoteCitations } from "./english-ledger.ts";
+import { englishCopyState, publicationCopyHash, readEnglishCopyRecord } from "./localizations.ts";
 
 interface ArticleRow {
   id: string;
@@ -55,6 +60,7 @@ interface OverrideRow {
 }
 
 interface PublicationRow {
+  analysis_id: number | null;
   article_id: string;
   source_id: string;
   first_party: boolean;
@@ -108,6 +114,8 @@ export interface PublishOptions {
   now?: Date;
   /** Historical import: the item was already public, so it is released at its discovery time. */
   releasedAt?: Date | null;
+  /** Bulk source changes yield body translation slots to newly published articles. */
+  bodyTranslationPriority?: number;
 }
 
 export interface PublishResult {
@@ -185,6 +193,7 @@ async function settleSeats(tx: Tx, factId: number | null, self: string | null, n
     if (seat === m.seat) continue;
     await tx`UPDATE publications SET seat = ${seat} WHERE article_id = ${m.article_id}`;
     const change = await syncLedger(tx, m.article_id, now);
+    await syncEnglishLedger(tx, m.article_id, now);
     if (m.article_id === self) own = change;
   }
   return own;
@@ -219,16 +228,17 @@ async function syncLedger(tx: Tx, articleId: string, now: Date): Promise<"upsert
 }
 
 export async function publishArticle(articleId: string, options: PublishOptions = {}): Promise<PublishResult | null> {
-  return sql.begin(async (tx) => {
-    await tx`SELECT 1 FROM articles WHERE id = ${articleId} FOR UPDATE`;
-    const [previous] = await tx<{ story_id: number | null }[]>`SELECT story_id FROM publications WHERE article_id = ${articleId}`;
-    const result = await publishArticleTx(tx, articleId, options);
-    // Body and translation writes announce their own changes; an unchanged projection needs no purge.
-    if (previous && result?.changed) await emit("articleChanged", {
-      id: articleId, reason: "republication", kind: result.changeKind, reduced: result.reduced, previousStoryIds: previous.story_id === null ? [] : [previous.story_id],
-    }, tx);
-    return result;
-  });
+  return sql.begin((tx) => republishTx(tx, articleId, options));
+}
+
+export async function republishTx(tx: Tx, articleId: string, options: PublishOptions = {}): Promise<PublishResult | null> {
+  await tx`SELECT 1 FROM articles WHERE id = ${articleId} FOR UPDATE`;
+  const [previous] = await tx<{ story_id: number | null }[]>`SELECT story_id FROM publications WHERE article_id = ${articleId}`;
+  const result = await publishArticleTx(tx, articleId, options);
+  if (previous && result?.changed) await emit("articleChanged", {
+    id: articleId, reason: "republication", kind: result.changeKind, reduced: result.reduced, previousStoryIds: previous.story_id === null ? [] : [previous.story_id],
+  }, tx);
+  return result;
 }
 
 export async function publishArticleTx(tx: Tx, articleId: string, options: PublishOptions = {}): Promise<PublishResult | null> {
@@ -293,7 +303,7 @@ export async function publishArticleTx(tx: Tx, articleId: string, options: Publi
   const hasXPost = !!article.x_post;
   const channel = channelOf(source.kind, hasXPost);
   const hasBody = !!article.body_text || !!article.x_post?.text || !!article.x_post?.media?.length || !!article.x_post?.quoted?.text;
-  const bodyMode = bodyModeOf(source, article.body_status, hasBody);
+  const bodyMode = bodyModeOf(source, article.body_status, hasBody, selected && visibility === "public");
   const syndicate = mayRedistribute(source, bodyMode);
   const originalTitle = isChineseTitle && title === collapseWhitespace(article.title) ? null : collapseWhitespace(article.title);
 
@@ -329,6 +339,7 @@ export async function publishArticleTx(tx: Tx, articleId: string, options: Publi
   const after = { ...next, tags: [...next.tags].sort() };
   const changedFields = (Object.keys(after) as Array<keyof typeof after>).filter((key) => !before || stableJson(after[key]) !== stableJson(before[key]));
   const changed = changedFields.length > 0;
+  const oldEnglish = previous && changed ? await readEnglishCopyRecord(articleId, now, tx) : null;
   const admissionFields = new Set<keyof typeof after>(["selected", "reason", "indexable", "story_id", "fact_id", "sort_at", "visible_after"]);
   const admission = previous && !previous.selected && selected
     && (previous.story_id === null || previous.story_id === next.story_id)
@@ -383,6 +394,15 @@ export async function publishArticleTx(tx: Tx, articleId: string, options: Publi
         EXCLUDED.indexable, EXCLUDED.story_id, EXCLUDED.fact_id, EXCLUDED.search_text,
         EXCLUDED.sort_at)`;
 
+  if (oldEnglish?.saved && englishCopyState(oldEnglish.input, oldEnglish.saved).status === "ready") {
+    const currentEnglish = await readEnglishCopyRecord(articleId, now, tx);
+    if (currentEnglish && stableJson({ ...oldEnglish.input, publicationRevision: 0, bodyMode: "" })
+      === stableJson({ ...currentEnglish.input, publicationRevision: 0, bodyMode: "" })) {
+      await tx`UPDATE publication_localizations SET input_hash = ${publicationCopyHash(currentEnglish.input)}
+        WHERE article_id = ${articleId} AND lang = 'en' AND input_hash = ${oldEnglish.saved.inputHash}`;
+    }
+  }
+
   // The pool search row follows eligibility; its body part only covers full text the site may show.
   if (eligible) {
     const body = bodyMode === "full" ? (article.body_text ?? "").slice(0, 12000).toLowerCase() : "";
@@ -405,6 +425,24 @@ export async function publishArticleTx(tx: Tx, articleId: string, options: Publi
   let ledger = await settleSeats(tx, membership?.fact_id ?? null, articleId, now);
   if (previous?.fact_id && previous.fact_id !== membership?.fact_id) await settleSeats(tx, previous.fact_id, null, now);
   ledger = (await syncLedger(tx, articleId, now)) ?? ledger;
+  await syncEnglishLedger(tx, articleId, now);
+  if (changed || analysis?.id !== previous?.analysis_id) {
+    await enqueueArticleTranslations(tx, articleId, false, options.bodyTranslationPriority ?? 10);
+  }
+  const quoted = article.x_post?.quoted;
+  const quotedId = quoted && /\/status\/(\d+)/.exec(quoted.url)?.[1];
+  if (changed && quotedId && quoted?.text) await syncEnglishQuoteCitations(tx, quotedId, quoted.text, articleId, now);
+
+  if (previous && (analysis?.id !== previous.analysis_id || changedFields.some(key => ["title", "summary", "visibility", "eligible", "fact_id", "story_id"].includes(key)))) await syncArticleEventCopyTx(tx, articleId);
+
+  if (changed || analysis?.id !== previous?.analysis_id) {
+    const affected = await tx<{ story_id: number }[]>`SELECT DISTINCT f.story_id FROM facts f JOIN fact_articles fa ON fa.fact_id = f.id
+      WHERE fa.article_id = ${articleId} AND f.story_id IS NOT NULL
+      UNION SELECT story_id FROM publications WHERE article_id = ${articleId} AND story_id IS NOT NULL`;
+    const storyIds = new Set(affected.map(row => Number(row.story_id)));
+    if (previous?.story_id) storyIds.add(Number(previous.story_id));
+    for (const storyId of storyIds) await enqueueStoryTranslation(tx, storyId);
+  }
 
   const wasPublic = !!previous && previous.visibility !== "withdrawn" && previous.eligible;
   const reduced =
@@ -444,7 +482,7 @@ export async function republishSource(sourceId: string, onProgress?: (done: numb
       // Stopping mid-way is safe: the job is retried after the restart and re-derives from the start.
       if (shutdownSignal.signal.aborted) throw new Error("worker is stopping; republish resumes after restart");
       // The source job refreshes all its exits once when the batch is complete.
-      const r = await sql.begin(tx => publishArticleTx(tx, article_id));
+      const r = await sql.begin(tx => publishArticleTx(tx, article_id, { bodyTranslationPriority: 0 }));
       if (r?.changed) changed += 1;
       if (r?.reduced) reduced += 1;
     }

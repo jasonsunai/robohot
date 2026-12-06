@@ -96,6 +96,7 @@ test('v1 search allows terms to match direct text and body, retaining time curso
 });
 
 test('RSS summary excludes bodies; full RSS includes only licensed items', async () => {
+  await sql`UPDATE sources SET site_fulltext = true, syndicate_fulltext = true WHERE id = ${SOURCE}`;
   await sql`UPDATE publications SET selected = true, syndicate = true WHERE article_id = ${id(1)}`;
   const summary = await itemFeed('selected', null, { now });
   const full = await itemFeed('selected-full', null, { now });

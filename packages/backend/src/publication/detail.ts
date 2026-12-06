@@ -1,18 +1,25 @@
+import { bodyTranslationState, translatedBodyLanguage } from "./body-version.ts";
+import { englishText } from "./localizations.ts";
 // Item detail and Markdown export, both behind the same visibility and licence rules.
 import type { OutlineEntry, SiteItemDetail, StoryRef } from "@aihot/contracts/site";
-import { ITEM_COPY, SITE } from "@aihot/site";
+import { ITEM_COPY, POLICY, SITE } from "@aihot/site";
 import { bodyToMarkdown } from "../content/markdown.ts";
 import { sql } from "../db.ts";
 import { stripTagMarkup } from "../lib/text.ts";
 import { proxyBodyImages } from "../media/imgproxy.ts";
 import { textToHtml } from "../content/sanitize.ts";
+import { xArticleBody } from "../content/posts.ts";
 import { exportTranslation, isChineseBody, ITEM_COLUMNS, ITEM_FROM, seatHolders, showsPost, toItemSummary, xView, type ItemRow } from "./items.ts";
-import { evidenceCondition, listedCondition } from "./scope.ts";
+import { evidenceCondition, listedCondition, selectedCondition } from "./scope.ts";
 import { itemUrl, siteUrl } from "./links.ts";
 import { hasItemPage, publicSourceName } from "./rules.ts";
 import { topicLinks, topicMembership } from "./topics.ts";
 
 interface DetailRow extends ItemRow {
+  released: boolean;
+  revision: number;
+  en_html: string | null;
+  en_complete: boolean | null;
   body_html: string | null;
   body_text: string | null;
   body_status: string;
@@ -26,7 +33,7 @@ export type DetailResult =
   | { kind: "not_found" };
 
 /** Adds stable ids to h2–h4 and returns the outline. */
-function withOutline(html: string): { html: string; outline: OutlineEntry[] } {
+export function withOutline(html: string): { html: string; outline: OutlineEntry[] } {
   const outline: OutlineEntry[] = [];
   let n = 0;
   const out = html.replace(/<h([2-4])(?: id="sec-\d+")?>([\s\S]*?)<\/h\1>/gi, (_m, level: string, inner: string) => {
@@ -39,11 +46,13 @@ function withOutline(html: string): { html: string; outline: OutlineEntry[] } {
   return { html: out, outline };
 }
 
-async function loadRow(id: string): Promise<DetailRow | null> {
+async function loadRow(id: string, now = new Date()): Promise<DetailRow | null> {
   const [row] = await sql<DetailRow[]>`
-    SELECT ${ITEM_COLUMNS}, a.body_html, a.body_text, a.body_status, tr.body_html AS tr_html, tr.complete AS tr_complete,
+    SELECT ${ITEM_COLUMNS}, coalesce((${selectedCondition(now)}), false) AS released,
+      a.body_html, a.body_text, a.body_status, a.revision, en.body_html AS en_html, en.complete AS en_complete, tr.body_html AS tr_html, tr.complete AS tr_complete,
       ${topicMembership()} AS topics
     ${ITEM_FROM}
+    LEFT JOIN translations en ON en.article_id = a.id AND en.lang = 'en' AND en.revision = a.revision
     WHERE p.article_id = ${id}`;
   return row ?? null;
 }
@@ -76,8 +85,8 @@ function readingBody(
  * lists leave out (low relevance, merged duplicates, no Chinese summary yet) keep a noindex page;
  * withdrawn and hot_signal items are a 404.
  */
-export async function loadItemDetail(id: string, language: "zh" | "original" = "zh", now = new Date()): Promise<DetailResult> {
-  const row = await loadRow(id);
+export async function loadItemDetail(id: string, language: "zh" | "original" | "translation" = "zh", now = new Date()): Promise<DetailResult> {
+  const row = await loadRow(id, now);
   if (!row || !hasItemPage({ visibility: row.visibility, sourceMode: row.source_mode })) return { kind: "not_found" };
 
   const summary = toItemSummary(row);
@@ -114,21 +123,45 @@ export async function loadItemDetail(id: string, language: "zh" | "original" = "
 
   let x: SiteItemDetail["x"] = null;
   let reading: Pick<SiteItemDetail, "body" | "outline" | "hasTranslation" | "bodyLanguage"> = { body: null, outline: [], hasTranslation: false, bodyLanguage: "original" };
-  if (showsPost(row)) {
+  if (row.site_fulltext && (!POLICY.selectedFulltextOnly || row.released) && showsPost(row)) {
     const post = xView(row, false, true);
     const text = String(row.x_post?.text ?? row.body_text ?? "");
     // A post's text is sent as written: its headings make the outline, without anchors.
-    if (post?.translation || text.trim()) reading = readingBody(language, post?.translation ? { html: textToHtml(post.translation), kind: "translation" } : null, text.trim() ? textToHtml(text) : null, true,
-      (html) => ({ html, outline: withOutline(html).outline }));
+    if (row.x_article?.text) {
+      const original = xArticleBody(text, row.x_article);
+      const chinese = isChineseBody({ language: row.language, body_text: row.x_article.text });
+      const zh = chinese ? { html: original, kind: "original" as const } : row.tr_html ? { html: row.tr_html, kind: "translation" as const } : null;
+      reading = readingBody(language === "translation" ? "zh" : language, zh, chinese ? null : original, chinese ? true : row.tr_complete ?? false,
+        (html) => withOutline(proxyBodyImages(html)));
+    } else if (post?.translation || text.trim()) {
+      const chinese = !post?.translation && isChineseBody({ language: row.language, body_text: text });
+      reading = readingBody(language === "translation" ? "zh" : language, post?.translation ? { html: textToHtml(post.translation), kind: "translation" } : chinese ? { html: textToHtml(text), kind: "original" } : null,
+        chinese ? null : text.trim() ? textToHtml(text) : null, true, (html) => ({ html, outline: withOutline(html).outline }));
+    }
     if (post) {
       const { text: _text, translation: _translation, ...shown } = post;
       x = shown;
     }
-  } else if (row.body_mode === "full" && row.body_html) {
+  } else if (row.site_fulltext && row.body_mode === "full" && row.body_html && (!POLICY.selectedFulltextOnly || (row.selected && row.released))) {
     const chinese = isChineseBody(row);
     const zh = chinese ? { html: row.body_html, kind: "original" as const } : row.tr_html ? { html: row.tr_html, kind: "translation" as const } : null;
-    reading = readingBody(language, zh, chinese ? null : row.body_html, chinese ? true : row.tr_complete ?? false, (html) => withOutline(proxyBodyImages(html)));
+    reading = readingBody(language === "translation" ? "zh" : language, zh, chinese ? null : row.body_html, chinese ? true : row.tr_complete ?? false, (html) => withOutline(proxyBodyImages(html)));
   }
+
+  const sourceText = row.body_text ?? row.x_article?.text ?? row.x_post?.text ?? stripTagMarkup(row.body_html ?? "", "");
+  const target = translatedBodyLanguage(row.language, sourceText, "zh");
+  const canReadBody = row.site_fulltext && row.body_mode === "full" && row.released && !!reading.body;
+  const enReady = !!row.en_complete && !!row.en_html && englishText(stripTagMarkup(row.en_html, ""));
+  if (language === "translation" && canReadBody) {
+    const html = target === "en" ? (enReady ? row.en_html : null) : row.tr_html;
+    const complete = target === "en" ? enReady : !!row.tr_complete;
+    reading = { ...reading, bodyLanguage: target, hasTranslation: !!html,
+      body: { zh: html ? withOutline(proxyBodyImages(html)).html : null, original: null, zhKind: "translation", complete },
+      outline: html ? withOutline(html).outline : [] };
+  }
+  const bodyTranslation = canReadBody ? await bodyTranslationState(sql, id, row.revision, target,
+    target === "en" ? enReady : !!row.tr_complete && !!row.tr_html,
+    target === "en" ? !!row.en_html : !!row.tr_html) : undefined;
 
   let group: SiteItemDetail["group"] = null;
   if (row.fact_id) {
@@ -150,6 +183,8 @@ export async function loadItemDetail(id: string, language: "zh" | "original" = "
   const sameEvent = (await seatHolders([row], now)).get(row.id) ?? null;
   const item: SiteItemDetail = {
     ...summary,
+    ...(canReadBody ? { bodyVersion: language === "translation" ? "translation" as const
+      : reading.bodyLanguage === "original" || reading.body?.zhKind === "original" ? "original" as const : "translation" as const, bodyTranslation } : {}),
     x,
     ...(sameEvent ? { reason: null, sameEvent } : {}),
     readingMode: "full",
@@ -172,10 +207,11 @@ export async function loadItemDetail(id: string, language: "zh" | "original" = "
  * (a summary, the post where pages show it, or a full-text body).
  */
 export function markdownAvailable(row: {
-  visibility: string; source_mode: string; summary: string | null; body_mode: string; body_html?: string | null; channel: string; x_post: Record<string, any> | null;
+  visibility: string; source_mode: string; site_fulltext: boolean; summary: string | null; body_mode: string; body_html?: string | null; channel: string; x_post: Record<string, any> | null; selected: boolean; released: boolean;
 }): boolean {
   if (row.visibility !== "public" || !hasItemPage({ visibility: row.visibility, sourceMode: row.source_mode })) return false;
-  return !!row.summary || (showsPost(row) && (!!row.x_post?.text || !!row.x_post?.media?.length || !!row.x_post?.quoted?.text)) || (row.body_mode === "full" && !!row.body_html);
+  const canShowBody = !POLICY.selectedFulltextOnly || (row.selected && row.released);
+  return !!row.summary || (canShowBody && row.site_fulltext && showsPost(row) && (!!row.x_post?.text || !!row.x_post?.media?.length || !!row.x_post?.quoted?.text)) || (canShowBody && row.site_fulltext && row.body_mode === "full" && !!row.body_html);
 }
 
 export async function exportMarkdown(id: string): Promise<{ filename: string; body: string } | null> {
@@ -191,10 +227,16 @@ export async function exportMarkdown(id: string): Promise<{ filename: string; bo
   lines.push(`- 原文：${row.url}`, "");
   if (row.summary) lines.push("## 摘要", "", row.summary, "");
   if (row.selected && row.seat && row.reason) lines.push(`## ${ITEM_COPY.reasonLabel}`, "", row.reason, "");
-  if (showsPost(row) && row.x_post) {
+  if (row.site_fulltext && (!POLICY.selectedFulltextOnly || row.released) && showsPost(row) && row.x_post) {
     const post = xView(row);
-    if (post?.text) lines.push("## 正文", "", post.text, "");
-    if (post?.translation) lines.push("## 中文译文", "", post.translation, "");
+    if (row.x_article?.text) {
+      const translation = exportTranslation({ language: row.language, body_text: row.x_article.text, tr_html: row.tr_html, tr_complete: row.tr_complete });
+      if (translation) lines.push("## 中文译文", "", bodyToMarkdown(translation, row.url), "");
+      lines.push("## 正文", "", bodyToMarkdown(xArticleBody(String(row.x_post.text ?? ""), row.x_article), row.url), "");
+    } else {
+      if (post?.text) lines.push("## 正文", "", post.text, "");
+      if (post?.translation) lines.push("## 中文译文", "", post.translation, "");
+    }
     for (const media of post?.media ?? []) {
       const url = media.url.startsWith("/") ? siteUrl(media.url) : media.url;
       lines.push(media.kind === "image" ? `![${media.alt ?? ""}](${url})` : `[视频](${url})`, "");
@@ -202,7 +244,7 @@ export async function exportMarkdown(id: string): Promise<{ filename: string; bo
     const q = post?.quoted;
     if (q?.text) lines.push(`## 引用 @${q.handle ?? ""}`, "", ...String(q.text).split("\n").map((l) => `> ${l}`), "", ...(q.url ? [q.url, ""] : []));
     if (q?.text && q.translation) lines.push("### 引用中文译文", "", ...q.translation.split("\n").map((l) => `> ${l}`), "");
-  } else if (row.body_mode === "full" && row.body_html) {
+  } else if (row.site_fulltext && row.body_mode === "full" && row.body_html && (!POLICY.selectedFulltextOnly || (row.selected && row.released))) {
     const translation = exportTranslation(row);
     if (translation) lines.push("## 正文 · 中文译文", "", bodyToMarkdown(translation, row.url), "");
     lines.push(isChineseBody(row) ? "## 正文" : "## 正文 · 原文", "", bodyToMarkdown(row.body_html, row.url), "");

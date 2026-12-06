@@ -1,0 +1,3071 @@
+{
+  "checkedAt": "2026-10-12T02:34:47.615680Z",
+  "scope": [
+    "funding",
+    "valuation"
+  ],
+  "rankings": {
+    "funding": {
+      "url": "https://www.robothub.app/zh/rankings/funding",
+      "rowCount": 99,
+      "rows": [
+        {
+          "rank": 1,
+          "companySlug": "figure-ai",
+          "companyName": "Figure",
+          "englishName": "Figure AI",
+          "country": "美国"
+        },
+        {
+          "rank": 2,
+          "companySlug": "neura-robotics",
+          "companyName": "纽鼐机器人",
+          "englishName": "NEURA Robotics",
+          "country": "德国"
+        },
+        {
+          "rank": 3,
+          "companySlug": "galbot",
+          "companyName": "银河通用机器人",
+          "englishName": "Galbot",
+          "country": "中国"
+        },
+        {
+          "rank": 4,
+          "companySlug": "apptronik",
+          "companyName": "Apptronik",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 5,
+          "companySlug": "x-square-robot",
+          "companyName": "自变量机器人",
+          "englishName": "X Square Robot",
+          "country": "中国"
+        },
+        {
+          "rank": 6,
+          "companySlug": "zhipingfang",
+          "companyName": "智平方",
+          "englishName": "AI² Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 7,
+          "companySlug": "unitree",
+          "companyName": "宇树科技",
+          "englishName": "Unitree Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 8,
+          "companySlug": "spirit-ai",
+          "companyName": "千寻智能",
+          "englishName": "Spirit AI",
+          "country": "中国"
+        },
+        {
+          "rank": 9,
+          "companySlug": "robot-era",
+          "companyName": "星动纪元",
+          "englishName": "RobotEra",
+          "country": "中国"
+        },
+        {
+          "rank": 10,
+          "companySlug": "agility-robotics",
+          "companyName": "Agility Robotics",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 11,
+          "companySlug": "homestone-intelligence",
+          "companyName": "它石智航",
+          "englishName": "TARS Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 12,
+          "companySlug": "starmap",
+          "companyName": "星海图",
+          "englishName": "Galaxea",
+          "country": "中国"
+        },
+        {
+          "rank": 13,
+          "companySlug": "sharpa",
+          "companyName": "Sharpa",
+          "englishName": null,
+          "country": "新加坡"
+        },
+        {
+          "rank": 14,
+          "companySlug": "limx-dynamics",
+          "companyName": "逐际动力",
+          "englishName": "LimX Dynamics",
+          "country": "中国"
+        },
+        {
+          "rank": 15,
+          "companySlug": "sunday-robotics",
+          "companyName": "Sunday Robotics",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 16,
+          "companySlug": "dobot",
+          "companyName": "越疆机器人",
+          "englishName": "Dobot",
+          "country": "中国"
+        },
+        {
+          "rank": 17,
+          "companySlug": "engine-ai",
+          "companyName": "众擎机器人",
+          "englishName": "EngineAI Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 18,
+          "companySlug": "psibot",
+          "companyName": "灵初智能",
+          "englishName": "PsiBot",
+          "country": "中国"
+        },
+        {
+          "rank": 19,
+          "companySlug": "keenon-robotics",
+          "companyName": "擎朗智能",
+          "englishName": "Keenon Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 20,
+          "companySlug": "agile-robots",
+          "companyName": "思灵机器人",
+          "englishName": "Agile Robots",
+          "country": "中国"
+        },
+        {
+          "rank": 21,
+          "companySlug": "hcfa",
+          "companyName": "禾川科技",
+          "englishName": "Hcfa",
+          "country": "中国"
+        },
+        {
+          "rank": 22,
+          "companySlug": "youibot",
+          "companyName": "优艾智合",
+          "englishName": "YOUIBOT",
+          "country": "中国"
+        },
+        {
+          "rank": 23,
+          "companySlug": "simplexity-robotics",
+          "companyName": "至简动力",
+          "englishName": "Simplexity Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 24,
+          "companySlug": "standard-bots",
+          "companyName": "Standard Bots",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 25,
+          "companySlug": "leju-robot",
+          "companyName": "乐聚机器人",
+          "englishName": "Leju Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 26,
+          "companySlug": "fourier-intelligence",
+          "companyName": "傅利叶",
+          "englishName": "Fourier Intelligence",
+          "country": "中国"
+        },
+        {
+          "rank": 27,
+          "companySlug": "noetix-robotics",
+          "companyName": "松延动力",
+          "englishName": "Noetix Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 28,
+          "companySlug": "extreme-vision",
+          "companyName": "极佳科技",
+          "englishName": "GigaAI",
+          "country": "中国"
+        },
+        {
+          "rank": 29,
+          "companySlug": "jaka-robotics",
+          "companyName": "节卡机器人",
+          "englishName": "JAKA Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 30,
+          "companySlug": "pudu-robotics",
+          "companyName": "普渡科技",
+          "englishName": "Pudu Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 31,
+          "companySlug": "accelerobot",
+          "companyName": "加速进化",
+          "englishName": "Booster Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 32,
+          "companySlug": "futuring-robot",
+          "companyName": "未来不远",
+          "englishName": "Futuring Robot",
+          "country": "中国"
+        },
+        {
+          "rank": 33,
+          "companySlug": "paxiniTech",
+          "companyName": "帕西尼",
+          "englishName": "PaXini",
+          "country": "中国"
+        },
+        {
+          "rank": 34,
+          "companySlug": "boshi",
+          "companyName": "博实股份",
+          "englishName": "Boshi",
+          "country": "中国"
+        },
+        {
+          "rank": 35,
+          "companySlug": "wandercraft",
+          "companyName": "Wandercraft",
+          "englishName": null,
+          "country": "法国"
+        },
+        {
+          "rank": 36,
+          "companySlug": "standard-robots",
+          "companyName": "斯坦德机器人",
+          "englishName": "Standard Robots",
+          "country": "中国"
+        },
+        {
+          "rank": 37,
+          "companySlug": "zeroth",
+          "companyName": "元点智能",
+          "englishName": "Zeroth",
+          "country": "中国"
+        },
+        {
+          "rank": 38,
+          "companySlug": "deep-robotics",
+          "companyName": "云深处科技",
+          "englishName": "Deep Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 39,
+          "companySlug": "luming-robotics",
+          "companyName": "鹿明机器人",
+          "englishName": "Lumos Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 40,
+          "companySlug": "xinyichang",
+          "companyName": "新益昌",
+          "englishName": "HOSON",
+          "country": "中国"
+        },
+        {
+          "rank": 41,
+          "companySlug": "shanghai-runke-juneng",
+          "companyName": "艾利特机器人",
+          "englishName": "Elite Robots",
+          "country": "中国"
+        },
+        {
+          "rank": 42,
+          "companySlug": "1x-technologies",
+          "companyName": "1X",
+          "englishName": "1X Technologies",
+          "country": "美国"
+        },
+        {
+          "rank": 43,
+          "companySlug": "dyna-robotics",
+          "companyName": "达纳灵动",
+          "englishName": "Dyna Robotics",
+          "country": "美国"
+        },
+        {
+          "rank": 44,
+          "companySlug": "genesis-ai",
+          "companyName": "Genesis AI",
+          "englishName": null,
+          "country": "法国"
+        },
+        {
+          "rank": 45,
+          "companySlug": "beijing-humanoid-robot-innovation-center",
+          "companyName": "北京人形机器人创新中心",
+          "englishName": "Beijing Humanoid Robot Innovation Center",
+          "country": "中国"
+        },
+        {
+          "rank": 46,
+          "companySlug": "discover-robotics",
+          "companyName": "求之科技",
+          "englishName": "DISCOVER Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 47,
+          "companySlug": "robco",
+          "companyName": "RobCo",
+          "englishName": null,
+          "country": "德国"
+        },
+        {
+          "rank": 48,
+          "companySlug": "magiclab",
+          "companyName": "魔法原子",
+          "englishName": "MagicLab",
+          "country": "中国"
+        },
+        {
+          "rank": 49,
+          "companySlug": "agibot",
+          "companyName": "智元机器人",
+          "englishName": "Agibot",
+          "country": "中国"
+        },
+        {
+          "rank": 50,
+          "companySlug": "yifei-technology",
+          "companyName": "翼菲科技",
+          "englishName": "Robotphoenix",
+          "country": "中国"
+        },
+        {
+          "rank": 51,
+          "companySlug": "sanctuary-ai",
+          "companyName": "Sanctuary AI",
+          "englishName": null,
+          "country": "加拿大"
+        },
+        {
+          "rank": 52,
+          "companySlug": "realman-mmw7f1o5",
+          "companyName": "睿尔曼",
+          "englishName": "RealMan",
+          "country": "中国"
+        },
+        {
+          "rank": 53,
+          "companySlug": "roboforce",
+          "companyName": "RoboForce",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 54,
+          "companySlug": "unix-ai",
+          "companyName": "优理奇",
+          "englishName": "UniX AI",
+          "country": "中国"
+        },
+        {
+          "rank": 55,
+          "companySlug": "tetrabot",
+          "companyName": "天创机器人",
+          "englishName": "TetraBOT",
+          "country": "中国"
+        },
+        {
+          "rank": 56,
+          "companySlug": "crossdim-intelligence",
+          "companyName": "跨维智能",
+          "englishName": "DexForce",
+          "country": "中国"
+        },
+        {
+          "rank": 57,
+          "companySlug": "zyd-robotics",
+          "companyName": "卓益得",
+          "englishName": "Droidup",
+          "country": "中国"
+        },
+        {
+          "rank": 58,
+          "companySlug": "pndbotics",
+          "companyName": "PNDbotics",
+          "englishName": null,
+          "country": "中国"
+        },
+        {
+          "rank": 59,
+          "companySlug": "dexmate",
+          "companyName": "Dexmate",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 60,
+          "companySlug": "vingroup",
+          "companyName": "VinMotion",
+          "englishName": null,
+          "country": "越南"
+        },
+        {
+          "rank": 61,
+          "companySlug": "stial-technologies",
+          "companyName": "斯帝尔科技",
+          "englishName": "Stial",
+          "country": "中国"
+        },
+        {
+          "rank": 62,
+          "companySlug": "ati-motors",
+          "companyName": "Ati Motors",
+          "englishName": null,
+          "country": "印度"
+        },
+        {
+          "rank": 63,
+          "companySlug": "yueqan-bionic",
+          "companyName": "月泉仿生",
+          "englishName": "Yue Quan Bionics",
+          "country": "中国"
+        },
+        {
+          "rank": 64,
+          "companySlug": "kepler-robot",
+          "companyName": "开普勒机器人",
+          "englishName": "Kepler Robot",
+          "country": "中国"
+        },
+        {
+          "rank": 65,
+          "companySlug": "gazebo-robotics",
+          "companyName": "迦智科技",
+          "englishName": "IPLUS MOBOT",
+          "country": "中国"
+        },
+        {
+          "rank": 66,
+          "companySlug": "casbot",
+          "companyName": "中科慧灵",
+          "englishName": "CASBOT",
+          "country": "中国"
+        },
+        {
+          "rank": 67,
+          "companySlug": "west-lake-robotics",
+          "companyName": "西湖机器人",
+          "englishName": "West Lake Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 68,
+          "companySlug": "youbaote",
+          "companyName": "优宝特",
+          "englishName": "Youbaote Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 69,
+          "companySlug": "persona-ai",
+          "companyName": "Persona AI",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 70,
+          "companySlug": "holiday-robotics",
+          "companyName": "Holiday Robotics",
+          "englishName": null,
+          "country": "韩国"
+        },
+        {
+          "rank": 71,
+          "companySlug": "atom-robotics",
+          "companyName": "阿童木机器人",
+          "englishName": "Atom Robotic",
+          "country": "中国"
+        },
+        {
+          "rank": 72,
+          "companySlug": "estun-coolbot",
+          "companyName": "埃斯顿酷卓",
+          "englishName": "Estun Coolbot",
+          "country": "中国"
+        },
+        {
+          "rank": 73,
+          "companySlug": "enchanted-tools",
+          "companyName": "Enchanted Tools",
+          "englishName": null,
+          "country": "法国"
+        },
+        {
+          "rank": 74,
+          "companySlug": "mentee-robotics",
+          "companyName": "Mentee Robotics",
+          "englishName": null,
+          "country": "以色列"
+        },
+        {
+          "rank": 75,
+          "companySlug": "fauna-robotics",
+          "companyName": "Fauna Robotics",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 76,
+          "companySlug": "swancor",
+          "companyName": "上纬新材",
+          "englishName": "Swancor",
+          "country": "中国"
+        },
+        {
+          "rank": 77,
+          "companySlug": "andromeda-robotics",
+          "companyName": "Andromeda Robotics",
+          "englishName": null,
+          "country": "澳大利亚"
+        },
+        {
+          "rank": 78,
+          "companySlug": "zero-robotics",
+          "companyName": "零次方",
+          "englishName": "Zerith Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 79,
+          "companySlug": "cyan-robotics",
+          "companyName": "青心意创",
+          "englishName": "Cyan Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 80,
+          "companySlug": "wirobotics",
+          "companyName": "WIRobotics",
+          "englishName": null,
+          "country": "韩国"
+        },
+        {
+          "rank": 81,
+          "companySlug": "oversonic-robotics",
+          "companyName": "Oversonic Robotics",
+          "englishName": null,
+          "country": "意大利"
+        },
+        {
+          "rank": 82,
+          "companySlug": "foundation",
+          "companyName": "Foundation Robotics",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 83,
+          "companySlug": "engineered-arts",
+          "companyName": "Engineered Arts",
+          "englishName": null,
+          "country": "英国"
+        },
+        {
+          "rank": 84,
+          "companySlug": "minerva-humanoids",
+          "companyName": "Minerva Humanoids",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 85,
+          "companySlug": "tlibot",
+          "companyName": "天链机器人",
+          "englishName": null,
+          "country": "中国"
+        },
+        {
+          "rank": 86,
+          "companySlug": "weijing-intelligence",
+          "companyName": "伟景智能",
+          "englishName": "vizumtech",
+          "country": "中国"
+        },
+        {
+          "rank": 87,
+          "companySlug": "clone-robotics",
+          "companyName": "Clone Robotics",
+          "englishName": null,
+          "country": "波兰"
+        },
+        {
+          "rank": 88,
+          "companySlug": "k-scale-labs",
+          "companyName": "K-Scale 实验室",
+          "englishName": "K-Scale Labs",
+          "country": "美国"
+        },
+        {
+          "rank": 89,
+          "companySlug": "tigerbot",
+          "companyName": "钛虎机器人",
+          "englishName": "Ti5robot",
+          "country": "中国"
+        },
+        {
+          "rank": 90,
+          "companySlug": "realbotix",
+          "companyName": "Realbotix",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 91,
+          "companySlug": "mirrorme-technology",
+          "companyName": "镜识科技",
+          "englishName": "MirrorMe Technology",
+          "country": "中国"
+        },
+        {
+          "rank": 92,
+          "companySlug": "daka-robotics",
+          "companyName": "大咖机器人",
+          "englishName": "DAX Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 93,
+          "companySlug": "tangible-robots",
+          "companyName": "Tangible Robots",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 94,
+          "companySlug": "agile-technology-mut8p01o",
+          "companyName": "灵巧科技",
+          "englishName": "Agile Technology",
+          "country": "中国"
+        },
+        {
+          "rank": 95,
+          "companySlug": "donut-robotics",
+          "companyName": "Donut Robotics",
+          "englishName": null,
+          "country": "日本"
+        },
+        {
+          "rank": 96,
+          "companySlug": "chaoneng-robot",
+          "companyName": "超能机器人",
+          "englishName": "Chaoneng Robot",
+          "country": "中国"
+        },
+        {
+          "rank": 97,
+          "companySlug": "proxima-technology",
+          "companyName": "比邻星科技",
+          "englishName": "Blinx Technology",
+          "country": "中国"
+        },
+        {
+          "rank": 98,
+          "companySlug": "tekntrash",
+          "companyName": "TeknTrash",
+          "englishName": null,
+          "country": "英国"
+        },
+        {
+          "rank": 99,
+          "companySlug": "duatic",
+          "companyName": "Duatic",
+          "englishName": null,
+          "country": "瑞士"
+        }
+      ]
+    },
+    "valuation": {
+      "url": "https://www.robothub.app/zh/rankings/valuation",
+      "rowCount": 38,
+      "rows": [
+        {
+          "rank": 1,
+          "companySlug": "figure-ai",
+          "companyName": "Figure",
+          "englishName": "Figure AI",
+          "country": "美国"
+        },
+        {
+          "rank": 2,
+          "companySlug": "neura-robotics",
+          "companyName": "纽鼐机器人",
+          "englishName": "NEURA Robotics",
+          "country": "德国"
+        },
+        {
+          "rank": 3,
+          "companySlug": "unitree",
+          "companyName": "宇树科技",
+          "englishName": "Unitree Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 4,
+          "companySlug": "apptronik",
+          "companyName": "Apptronik",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 5,
+          "companySlug": "sharpa",
+          "companyName": "Sharpa",
+          "englishName": null,
+          "country": "新加坡"
+        },
+        {
+          "rank": 6,
+          "companySlug": "galbot",
+          "companyName": "银河通用机器人",
+          "englishName": "Galbot",
+          "country": "中国"
+        },
+        {
+          "rank": 7,
+          "companySlug": "x-square-robot",
+          "companyName": "自变量机器人",
+          "englishName": "X Square Robot",
+          "country": "中国"
+        },
+        {
+          "rank": 8,
+          "companySlug": "zhipingfang",
+          "companyName": "智平方",
+          "englishName": "AI² Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 9,
+          "companySlug": "starmap",
+          "companyName": "星海图",
+          "englishName": "Galaxea",
+          "country": "中国"
+        },
+        {
+          "rank": 10,
+          "companySlug": "spirit-ai",
+          "companyName": "千寻智能",
+          "englishName": "Spirit AI",
+          "country": "中国"
+        },
+        {
+          "rank": 11,
+          "companySlug": "limx-dynamics",
+          "companyName": "逐际动力",
+          "englishName": "LimX Dynamics",
+          "country": "中国"
+        },
+        {
+          "rank": 12,
+          "companySlug": "agibot",
+          "companyName": "智元机器人",
+          "englishName": "Agibot",
+          "country": "中国"
+        },
+        {
+          "rank": 13,
+          "companySlug": "agility-robotics",
+          "companyName": "Agility Robotics",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 14,
+          "companySlug": "engine-ai",
+          "companyName": "众擎机器人",
+          "englishName": "EngineAI Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 15,
+          "companySlug": "robot-era",
+          "companyName": "星动纪元",
+          "englishName": "RobotEra",
+          "country": "中国"
+        },
+        {
+          "rank": 16,
+          "companySlug": "paxiniTech",
+          "companyName": "帕西尼",
+          "englishName": "PaXini",
+          "country": "中国"
+        },
+        {
+          "rank": 17,
+          "companySlug": "fourier-intelligence",
+          "companyName": "傅利叶",
+          "englishName": "Fourier Intelligence",
+          "country": "中国"
+        },
+        {
+          "rank": 18,
+          "companySlug": "deep-robotics",
+          "companyName": "云深处科技",
+          "englishName": "Deep Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 19,
+          "companySlug": "dobot",
+          "companyName": "越疆机器人",
+          "englishName": "Dobot",
+          "country": "中国"
+        },
+        {
+          "rank": 20,
+          "companySlug": "agile-robots",
+          "companyName": "思灵机器人",
+          "englishName": "Agile Robots",
+          "country": "中国"
+        },
+        {
+          "rank": 21,
+          "companySlug": "keenon-robotics",
+          "companyName": "擎朗智能",
+          "englishName": "Keenon Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 22,
+          "companySlug": "standard-bots",
+          "companyName": "Standard Bots",
+          "englishName": null,
+          "country": "美国"
+        },
+        {
+          "rank": 23,
+          "companySlug": "mentee-robotics",
+          "companyName": "Mentee Robotics",
+          "englishName": null,
+          "country": "以色列"
+        },
+        {
+          "rank": 24,
+          "companySlug": "1x-technologies",
+          "companyName": "1X",
+          "englishName": "1X Technologies",
+          "country": "美国"
+        },
+        {
+          "rank": 25,
+          "companySlug": "leju-robot",
+          "companyName": "乐聚机器人",
+          "englishName": "Leju Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 26,
+          "companySlug": "dyna-robotics",
+          "companyName": "达纳灵动",
+          "englishName": "Dyna Robotics",
+          "country": "美国"
+        },
+        {
+          "rank": 27,
+          "companySlug": "yifei-technology",
+          "companyName": "翼菲科技",
+          "englishName": "Robotphoenix",
+          "country": "中国"
+        },
+        {
+          "rank": 28,
+          "companySlug": "jaka-robotics",
+          "companyName": "节卡机器人",
+          "englishName": "JAKA Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 29,
+          "companySlug": "sanctuary-ai",
+          "companyName": "Sanctuary AI",
+          "englishName": null,
+          "country": "加拿大"
+        },
+        {
+          "rank": 30,
+          "companySlug": "atom-robotics",
+          "companyName": "阿童木机器人",
+          "englishName": "Atom Robotic",
+          "country": "中国"
+        },
+        {
+          "rank": 31,
+          "companySlug": "zeroth",
+          "companyName": "元点智能",
+          "englishName": "Zeroth",
+          "country": "中国"
+        },
+        {
+          "rank": 32,
+          "companySlug": "standard-robots",
+          "companyName": "斯坦德机器人",
+          "englishName": "Standard Robots",
+          "country": "中国"
+        },
+        {
+          "rank": 33,
+          "companySlug": "youibot",
+          "companyName": "优艾智合",
+          "englishName": "YOUIBOT",
+          "country": "中国"
+        },
+        {
+          "rank": 34,
+          "companySlug": "noetix-robotics",
+          "companyName": "松延动力",
+          "englishName": "Noetix Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 35,
+          "companySlug": "kepler-robot",
+          "companyName": "开普勒机器人",
+          "englishName": "Kepler Robot",
+          "country": "中国"
+        },
+        {
+          "rank": 36,
+          "companySlug": "daka-robotics",
+          "companyName": "大咖机器人",
+          "englishName": "DAX Robotics",
+          "country": "中国"
+        },
+        {
+          "rank": 37,
+          "companySlug": "oversonic-robotics",
+          "companyName": "Oversonic Robotics",
+          "englishName": null,
+          "country": "意大利"
+        },
+        {
+          "rank": 38,
+          "companySlug": "agile-technology-mut8p01o",
+          "companyName": "灵巧科技",
+          "englishName": "Agile Technology",
+          "country": "中国"
+        }
+      ]
+    }
+  },
+  "summary": {
+    "companyCount": 99,
+    "existing": 13,
+    "added_enabled": 64,
+    "added_paused": 21,
+    "website_pending": 1
+  },
+  "companies": [
+    {
+      "robothubSlug": "figure-ai",
+      "name": "Figure",
+      "englishName": "Figure AI",
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/figure-ai",
+      "rankings": {
+        "funding": [
+          1
+        ],
+        "valuation": [
+          1
+        ]
+      },
+      "website": "https://www.figure.ai",
+      "entityId": "figure-ai",
+      "sourceIds": [
+        "figure-ai"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "neura-robotics",
+      "name": "纽鼐机器人",
+      "englishName": "NEURA Robotics",
+      "country": "德国",
+      "detailUrl": "https://www.robothub.app/zh/companies/neura-robotics",
+      "rankings": {
+        "funding": [
+          2
+        ],
+        "valuation": [
+          2
+        ]
+      },
+      "website": "https://neura-robotics.com/",
+      "entityId": "neura-robotics",
+      "sourceIds": [
+        "neura-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "galbot",
+      "name": "银河通用机器人",
+      "englishName": "Galbot",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/galbot",
+      "rankings": {
+        "funding": [
+          3
+        ],
+        "valuation": [
+          6
+        ]
+      },
+      "website": "https://www.galbot.com",
+      "entityId": "galbot",
+      "sourceIds": [
+        "galbot"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "apptronik",
+      "name": "Apptronik",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/apptronik",
+      "rankings": {
+        "funding": [
+          4
+        ],
+        "valuation": [
+          4
+        ]
+      },
+      "website": "https://apptronik.com",
+      "entityId": "apptronik",
+      "sourceIds": [
+        "apptronik",
+        "apptronik-social"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "x-square-robot",
+      "name": "自变量机器人",
+      "englishName": "X Square Robot",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/x-square-robot",
+      "rankings": {
+        "funding": [
+          5
+        ],
+        "valuation": [
+          7
+        ]
+      },
+      "website": "https://x2robot.com/",
+      "entityId": "x-square-robot",
+      "sourceIds": [
+        "x-square-robot"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "zhipingfang",
+      "name": "智平方",
+      "englishName": "AI² Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/zhipingfang",
+      "rankings": {
+        "funding": [
+          6
+        ],
+        "valuation": [
+          8
+        ]
+      },
+      "website": "https://ai2robotics.com/",
+      "entityId": "ai2-robotics",
+      "sourceIds": [
+        "ai2-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "unitree",
+      "name": "宇树科技",
+      "englishName": "Unitree Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/unitree",
+      "rankings": {
+        "funding": [
+          7
+        ],
+        "valuation": [
+          3
+        ]
+      },
+      "website": "https://www.unitree.com",
+      "entityId": "unitree-robotics",
+      "sourceIds": [
+        "unitree-robotics"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "spirit-ai",
+      "name": "千寻智能",
+      "englishName": "Spirit AI",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/spirit-ai",
+      "rankings": {
+        "funding": [
+          8
+        ],
+        "valuation": [
+          10
+        ]
+      },
+      "website": "https://www.spirit-ai.com/",
+      "entityId": "spirit-ai",
+      "sourceIds": [
+        "spirit-ai"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": false,
+      "reason": "候选新闻缺少现有采集器能稳定读取的完整发布日期；未使用月份、建站时间或页面更新日期补齐。"
+    },
+    {
+      "robothubSlug": "robot-era",
+      "name": "星动纪元",
+      "englishName": "RobotEra",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/robot-era",
+      "rankings": {
+        "funding": [
+          9
+        ],
+        "valuation": [
+          15
+        ]
+      },
+      "website": "https://www.robotera.com/",
+      "entityId": "robotera",
+      "sourceIds": [
+        "robotera"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "agility-robotics",
+      "name": "Agility Robotics",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/agility-robotics",
+      "rankings": {
+        "funding": [
+          10
+        ],
+        "valuation": [
+          13
+        ]
+      },
+      "website": "https://agilityrobotics.com",
+      "entityId": "agility-robotics",
+      "sourceIds": [
+        "agility-robotics",
+        "agility-robotics-social"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "homestone-intelligence",
+      "name": "它石智航",
+      "englishName": "TARS Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/homestone-intelligence",
+      "rankings": {
+        "funding": [
+          11
+        ]
+      },
+      "website": "https://www.tars-ai.com/",
+      "entityId": "tars-robotics",
+      "sourceIds": [
+        "tars-robotics"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。 官网连接检查失败。"
+    },
+    {
+      "robothubSlug": "starmap",
+      "name": "星海图",
+      "englishName": "Galaxea",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/starmap",
+      "rankings": {
+        "funding": [
+          12
+        ],
+        "valuation": [
+          9
+        ]
+      },
+      "website": "https://galaxea-ai.com",
+      "entityId": "galaxea",
+      "sourceIds": [
+        "galaxea"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "sharpa",
+      "name": "Sharpa",
+      "englishName": null,
+      "country": "新加坡",
+      "detailUrl": "https://www.robothub.app/zh/companies/sharpa",
+      "rankings": {
+        "funding": [
+          13
+        ],
+        "valuation": [
+          5
+        ]
+      },
+      "website": "https://www.sharpa.com/",
+      "entityId": "sharpa",
+      "sourceIds": [
+        "sharpa"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "limx-dynamics",
+      "name": "逐际动力",
+      "englishName": "LimX Dynamics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/limx-dynamics",
+      "rankings": {
+        "funding": [
+          14
+        ],
+        "valuation": [
+          11
+        ]
+      },
+      "website": "https://www.limxdynamics.com/",
+      "entityId": "limx-dynamics",
+      "sourceIds": [
+        "limx-dynamics"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "sunday-robotics",
+      "name": "Sunday Robotics",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/sunday-robotics",
+      "rankings": {
+        "funding": [
+          15
+        ]
+      },
+      "website": "https://www.sunday.ai/",
+      "entityId": "sunday-robotics",
+      "sourceIds": [
+        "sunday-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "dobot",
+      "name": "越疆机器人",
+      "englishName": "Dobot",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/dobot",
+      "rankings": {
+        "funding": [
+          16
+        ],
+        "valuation": [
+          19
+        ]
+      },
+      "website": "https://www.dobot.cn",
+      "entityId": "dobot",
+      "sourceIds": [
+        "dobot"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "engine-ai",
+      "name": "众擎机器人",
+      "englishName": "EngineAI Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/engine-ai",
+      "rankings": {
+        "funding": [
+          17
+        ],
+        "valuation": [
+          14
+        ]
+      },
+      "website": "https://www.engineai.com.cn",
+      "entityId": "engineai",
+      "sourceIds": [
+        "engineai"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "psibot",
+      "name": "灵初智能",
+      "englishName": "PsiBot",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/psibot",
+      "rankings": {
+        "funding": [
+          18
+        ]
+      },
+      "website": "https://www.psibot.ai/",
+      "entityId": "psibot",
+      "sourceIds": [
+        "psibot"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "keenon-robotics",
+      "name": "擎朗智能",
+      "englishName": "Keenon Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/keenon-robotics",
+      "rankings": {
+        "funding": [
+          19
+        ],
+        "valuation": [
+          21
+        ]
+      },
+      "website": "https://www.keenon.com",
+      "entityId": "keenon-robotics",
+      "sourceIds": [
+        "keenon-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "agile-robots",
+      "name": "思灵机器人",
+      "englishName": "Agile Robots",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/agile-robots",
+      "rankings": {
+        "funding": [
+          20
+        ],
+        "valuation": [
+          20
+        ]
+      },
+      "website": "https://www.agile-robots.com",
+      "entityId": "agile-robots",
+      "sourceIds": [
+        "agile-robots"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "hcfa",
+      "name": "禾川科技",
+      "englishName": "Hcfa",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/hcfa",
+      "rankings": {
+        "funding": [
+          21
+        ]
+      },
+      "website": "https://www.hcfa.cn",
+      "entityId": "hcfa",
+      "sourceIds": [
+        "hcfa"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "youibot",
+      "name": "优艾智合",
+      "englishName": "YOUIBOT",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/youibot",
+      "rankings": {
+        "funding": [
+          22
+        ],
+        "valuation": [
+          33
+        ]
+      },
+      "website": "https://www.youibot.com",
+      "entityId": "youibot",
+      "sourceIds": [
+        "youibot"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "simplexity-robotics",
+      "name": "至简动力",
+      "englishName": "Simplexity Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/simplexity-robotics",
+      "rankings": {
+        "funding": [
+          23
+        ]
+      },
+      "website": "https://www.simplexity.ai",
+      "entityId": "simplexity-robotics",
+      "sourceIds": [
+        "simplexity-robotics"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "standard-bots",
+      "name": "Standard Bots",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/standard-bots",
+      "rankings": {
+        "funding": [
+          24
+        ],
+        "valuation": [
+          22
+        ]
+      },
+      "website": "https://standardbots.com/",
+      "entityId": "standard-bots",
+      "sourceIds": [
+        "standard-bots"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "leju-robot",
+      "name": "乐聚机器人",
+      "englishName": "Leju Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/leju-robot",
+      "rankings": {
+        "funding": [
+          25
+        ],
+        "valuation": [
+          25
+        ]
+      },
+      "website": "https://www.lejurobot.com",
+      "entityId": "leju-robotics",
+      "sourceIds": [
+        "leju-robotics"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "fourier-intelligence",
+      "name": "傅利叶",
+      "englishName": "Fourier Intelligence",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/fourier-intelligence",
+      "rankings": {
+        "funding": [
+          26
+        ],
+        "valuation": [
+          17
+        ]
+      },
+      "website": "https://www.fftai.com",
+      "entityId": "fourier-intelligence",
+      "sourceIds": [
+        "fourier-intelligence"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "noetix-robotics",
+      "name": "松延动力",
+      "englishName": "Noetix Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/noetix-robotics",
+      "rankings": {
+        "funding": [
+          27
+        ],
+        "valuation": [
+          34
+        ]
+      },
+      "website": "https://www.noetixrobotics.com",
+      "entityId": "noetix-robotics",
+      "sourceIds": [
+        "noetix-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "extreme-vision",
+      "name": "极佳科技",
+      "englishName": "GigaAI",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/extreme-vision",
+      "rankings": {
+        "funding": [
+          28
+        ]
+      },
+      "website": "https://www.gigaai.cc/",
+      "entityId": "gigaai",
+      "sourceIds": [
+        "gigaai"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "jaka-robotics",
+      "name": "节卡机器人",
+      "englishName": "JAKA Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/jaka-robotics",
+      "rankings": {
+        "funding": [
+          29
+        ],
+        "valuation": [
+          28
+        ]
+      },
+      "website": "https://www.jaka.com",
+      "entityId": "jaka-robotics",
+      "sourceIds": [
+        "jaka-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "pudu-robotics",
+      "name": "普渡科技",
+      "englishName": "Pudu Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/pudu-robotics",
+      "rankings": {
+        "funding": [
+          30
+        ]
+      },
+      "website": "https://www.pudurobotics.com",
+      "entityId": "pudu-robotics",
+      "sourceIds": [
+        "pudu-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "accelerobot",
+      "name": "加速进化",
+      "englishName": "Booster Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/accelerobot",
+      "rankings": {
+        "funding": [
+          31
+        ]
+      },
+      "website": "https://www.boosterobotics.com/",
+      "entityId": "booster-robotics",
+      "sourceIds": [
+        "booster-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "futuring-robot",
+      "name": "未来不远",
+      "englishName": "Futuring Robot",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/futuring-robot",
+      "rankings": {
+        "funding": [
+          32
+        ]
+      },
+      "website": "https://futuringrobot.com/",
+      "entityId": "futuring-robot",
+      "sourceIds": [
+        "futuring-robot"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "paxiniTech",
+      "name": "帕西尼",
+      "englishName": "PaXini",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/paxiniTech",
+      "rankings": {
+        "funding": [
+          33
+        ],
+        "valuation": [
+          16
+        ]
+      },
+      "website": "https://www.paxini.com/",
+      "entityId": "paxini",
+      "sourceIds": [
+        "paxini"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "boshi",
+      "name": "博实股份",
+      "englishName": "Boshi",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/boshi",
+      "rankings": {
+        "funding": [
+          34
+        ]
+      },
+      "website": "https://www.boshi.cn",
+      "entityId": "boshi",
+      "sourceIds": [
+        "boshi"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "wandercraft",
+      "name": "Wandercraft",
+      "englishName": null,
+      "country": "法国",
+      "detailUrl": "https://www.robothub.app/zh/companies/wandercraft",
+      "rankings": {
+        "funding": [
+          35
+        ]
+      },
+      "website": "https://www.wandercraft.eu",
+      "entityId": "wandercraft",
+      "sourceIds": [
+        "wandercraft"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "standard-robots",
+      "name": "斯坦德机器人",
+      "englishName": "Standard Robots",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/standard-robots",
+      "rankings": {
+        "funding": [
+          36
+        ],
+        "valuation": [
+          32
+        ]
+      },
+      "website": "https://www.standard-robots.com/",
+      "entityId": "standard-robots",
+      "sourceIds": [
+        "standard-robots"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。 官网 HTTP 检查返回 403。"
+    },
+    {
+      "robothubSlug": "zeroth",
+      "name": "元点智能",
+      "englishName": "Zeroth",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/zeroth",
+      "rankings": {
+        "funding": [
+          37
+        ],
+        "valuation": [
+          31
+        ]
+      },
+      "website": "https://www.zeroth0.com/",
+      "entityId": "zeroth",
+      "sourceIds": [
+        "zeroth"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "deep-robotics",
+      "name": "云深处科技",
+      "englishName": "Deep Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/deep-robotics",
+      "rankings": {
+        "funding": [
+          38
+        ],
+        "valuation": [
+          18
+        ]
+      },
+      "website": "https://www.deeprobotics.cn",
+      "entityId": "deep-robotics",
+      "sourceIds": [
+        "deep-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "luming-robotics",
+      "name": "鹿明机器人",
+      "englishName": "Lumos Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/luming-robotics",
+      "rankings": {
+        "funding": [
+          39
+        ]
+      },
+      "website": "https://www.lumosbot.tech/",
+      "entityId": "luming-robotics",
+      "sourceIds": [
+        "luming-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "xinyichang",
+      "name": "新益昌",
+      "englishName": "HOSON",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/xinyichang",
+      "rankings": {
+        "funding": [
+          40
+        ]
+      },
+      "website": "http://www.szhech.com",
+      "entityId": "xinyichang",
+      "sourceIds": [
+        "xinyichang"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "shanghai-runke-juneng",
+      "name": "艾利特机器人",
+      "englishName": "Elite Robots",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/shanghai-runke-juneng",
+      "rankings": {
+        "funding": [
+          41
+        ]
+      },
+      "website": "https://www.elibot.com/",
+      "entityId": "elite-robots",
+      "sourceIds": [
+        "elite-robots"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "1x-technologies",
+      "name": "1X",
+      "englishName": "1X Technologies",
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/1x-technologies",
+      "rankings": {
+        "funding": [
+          42
+        ],
+        "valuation": [
+          24
+        ]
+      },
+      "website": "https://www.1x.tech/",
+      "entityId": "1x-technologies",
+      "sourceIds": [
+        "1x-technologies"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "dyna-robotics",
+      "name": "达纳灵动",
+      "englishName": "Dyna Robotics",
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/dyna-robotics",
+      "rankings": {
+        "funding": [
+          43
+        ],
+        "valuation": [
+          26
+        ]
+      },
+      "website": "https://www.dyna.co/",
+      "entityId": "dyna-robotics",
+      "sourceIds": [
+        "dyna-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "genesis-ai",
+      "name": "Genesis AI",
+      "englishName": null,
+      "country": "法国",
+      "detailUrl": "https://www.robothub.app/zh/companies/genesis-ai",
+      "rankings": {
+        "funding": [
+          44
+        ]
+      },
+      "website": "https://www.genesis.ai/",
+      "entityId": "genesis-ai",
+      "sourceIds": [
+        "genesis-ai",
+        "genesis-ai-youtube"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "beijing-humanoid-robot-innovation-center",
+      "name": "北京人形机器人创新中心",
+      "englishName": "Beijing Humanoid Robot Innovation Center",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/beijing-humanoid-robot-innovation-center",
+      "rankings": {
+        "funding": [
+          45
+        ]
+      },
+      "website": "https://www.x-humanoid.com/",
+      "entityId": "beijing-humanoid-robot-innovation-center",
+      "sourceIds": [
+        "beijing-humanoid-robot-innovation-center"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "discover-robotics",
+      "name": "求之科技",
+      "englishName": "DISCOVER Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/discover-robotics",
+      "rankings": {
+        "funding": [
+          46
+        ]
+      },
+      "website": "https://www.discover-robotics.com/",
+      "entityId": "discover-robotics",
+      "sourceIds": [
+        "discover-robotics"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "robco",
+      "name": "RobCo",
+      "englishName": null,
+      "country": "德国",
+      "detailUrl": "https://www.robothub.app/zh/companies/robco",
+      "rankings": {
+        "funding": [
+          47
+        ]
+      },
+      "website": "https://www.rob.co/",
+      "entityId": "robco",
+      "sourceIds": [
+        "robco"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "magiclab",
+      "name": "魔法原子",
+      "englishName": "MagicLab",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/magiclab",
+      "rankings": {
+        "funding": [
+          48
+        ]
+      },
+      "website": "https://www.magiclab.top",
+      "entityId": "magiclab",
+      "sourceIds": [
+        "magiclab"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "agibot",
+      "name": "智元机器人",
+      "englishName": "Agibot",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/agibot",
+      "rankings": {
+        "funding": [
+          49
+        ],
+        "valuation": [
+          12
+        ]
+      },
+      "website": "https://www.agibot.com.cn",
+      "entityId": "agibot",
+      "sourceIds": [
+        "agibot"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "yifei-technology",
+      "name": "翼菲科技",
+      "englishName": "Robotphoenix",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/yifei-technology",
+      "rankings": {
+        "funding": [
+          50
+        ],
+        "valuation": [
+          27
+        ]
+      },
+      "website": "https://www.robotphoenix.com",
+      "entityId": "yifei-technology",
+      "sourceIds": [
+        "yifei-technology"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "sanctuary-ai",
+      "name": "Sanctuary AI",
+      "englishName": null,
+      "country": "加拿大",
+      "detailUrl": "https://www.robothub.app/zh/companies/sanctuary-ai",
+      "rankings": {
+        "funding": [
+          51
+        ],
+        "valuation": [
+          29
+        ]
+      },
+      "website": "https://sanctuary.ai",
+      "entityId": "sanctuary-ai",
+      "sourceIds": [
+        "sanctuary-ai"
+      ],
+      "status": "existing"
+    },
+    {
+      "robothubSlug": "realman-mmw7f1o5",
+      "name": "睿尔曼",
+      "englishName": "RealMan",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/realman-mmw7f1o5",
+      "rankings": {
+        "funding": [
+          52
+        ]
+      },
+      "website": "https://www.realman-robotics.cn",
+      "entityId": "realman",
+      "sourceIds": [
+        "realman"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "roboforce",
+      "name": "RoboForce",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/roboforce",
+      "rankings": {
+        "funding": [
+          53
+        ]
+      },
+      "website": "https://www.roboforce.ai/",
+      "entityId": "roboforce",
+      "sourceIds": [
+        "roboforce"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "unix-ai",
+      "name": "优理奇",
+      "englishName": "UniX AI",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/unix-ai",
+      "rankings": {
+        "funding": [
+          54
+        ]
+      },
+      "website": "https://www.unix-group.ai",
+      "entityId": "unix-ai",
+      "sourceIds": [
+        "unix-ai",
+        "unix-ai-youtube"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "tetrabot",
+      "name": "天创机器人",
+      "englishName": "TetraBOT",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/tetrabot",
+      "rankings": {
+        "funding": [
+          55
+        ]
+      },
+      "website": "https://tetraelc.com",
+      "entityId": "tetrabot",
+      "sourceIds": [
+        "tetrabot"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "crossdim-intelligence",
+      "name": "跨维智能",
+      "englishName": "DexForce",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/crossdim-intelligence",
+      "rankings": {
+        "funding": [
+          56
+        ]
+      },
+      "website": "https://dexforce.com/",
+      "entityId": "crossdim-intelligence",
+      "sourceIds": [
+        "crossdim-intelligence"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "zyd-robotics",
+      "name": "卓益得",
+      "englishName": "Droidup",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/zyd-robotics",
+      "rankings": {
+        "funding": [
+          57
+        ]
+      },
+      "website": "https://www.droidup.com",
+      "entityId": "zyd-robotics",
+      "sourceIds": [
+        "zyd-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "pndbotics",
+      "name": "PNDbotics",
+      "englishName": null,
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/pndbotics",
+      "rankings": {
+        "funding": [
+          58
+        ]
+      },
+      "website": "https://pndbotics.com/",
+      "entityId": "pndbotics",
+      "nameStatus": "pending_confirmation",
+      "sourceIds": [
+        "pndbotics"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "dexmate",
+      "name": "Dexmate",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/dexmate",
+      "rankings": {
+        "funding": [
+          59
+        ]
+      },
+      "website": "https://www.dexmate.ai/",
+      "entityId": "dexmate",
+      "sourceIds": [
+        "dexmate"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "vingroup",
+      "name": "VinMotion",
+      "englishName": null,
+      "country": "越南",
+      "detailUrl": "https://www.robothub.app/zh/companies/vingroup",
+      "rankings": {
+        "funding": [
+          60
+        ]
+      },
+      "website": "https://vinmotion.net/",
+      "entityId": "vinmotion",
+      "sourceIds": [
+        "vinmotion"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "stial-technologies",
+      "name": "斯帝尔科技",
+      "englishName": "Stial",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/stial-technologies",
+      "rankings": {
+        "funding": [
+          61
+        ]
+      },
+      "website": "http://www.stial.cn",
+      "entityId": "stial-technologies",
+      "sourceIds": [
+        "stial-technologies"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "ati-motors",
+      "name": "Ati Motors",
+      "englishName": null,
+      "country": "印度",
+      "detailUrl": "https://www.robothub.app/zh/companies/ati-motors",
+      "rankings": {
+        "funding": [
+          62
+        ]
+      },
+      "website": "https://atimotors.com",
+      "entityId": "ati-motors",
+      "sourceIds": [
+        "ati-motors"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "yueqan-bionic",
+      "name": "月泉仿生",
+      "englishName": "Yue Quan Bionics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/yueqan-bionic",
+      "rankings": {
+        "funding": [
+          63
+        ]
+      },
+      "website": "https://yqbionics.com",
+      "entityId": "yueqan-bionic",
+      "sourceIds": [
+        "yueqan-bionic"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。 官网连接检查失败。"
+    },
+    {
+      "robothubSlug": "kepler-robot",
+      "name": "开普勒机器人",
+      "englishName": "Kepler Robot",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/kepler-robot",
+      "rankings": {
+        "funding": [
+          64
+        ],
+        "valuation": [
+          35
+        ]
+      },
+      "website": "https://www.gotokepler.com",
+      "entityId": "kepler-robot",
+      "sourceIds": [
+        "kepler-robot",
+        "kepler-robot-youtube"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "gazebo-robotics",
+      "name": "迦智科技",
+      "englishName": "IPLUS MOBOT",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/gazebo-robotics",
+      "rankings": {
+        "funding": [
+          65
+        ]
+      },
+      "website": "http://www.iplusbot.com",
+      "entityId": "iplusmobot",
+      "sourceIds": [
+        "iplusmobot"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "casbot",
+      "name": "中科慧灵",
+      "englishName": "CASBOT",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/casbot",
+      "rankings": {
+        "funding": [
+          66
+        ]
+      },
+      "website": "https://casbot.tech/",
+      "entityId": "casbot",
+      "sourceIds": [
+        "casbot"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "west-lake-robotics",
+      "name": "西湖机器人",
+      "englishName": "West Lake Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/west-lake-robotics",
+      "rankings": {
+        "funding": [
+          67
+        ]
+      },
+      "website": "https://www.wlrobo.com",
+      "entityId": "west-lake-robotics",
+      "sourceIds": [
+        "west-lake-robotics"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "youbaote",
+      "name": "优宝特",
+      "englishName": "Youbaote Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/youbaote",
+      "rankings": {
+        "funding": [
+          68
+        ]
+      },
+      "website": "https://www.youbaote.com",
+      "entityId": "youbaote",
+      "sourceIds": [
+        "youbaote"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。 官网连接检查失败。"
+    },
+    {
+      "robothubSlug": "persona-ai",
+      "name": "Persona AI",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/persona-ai",
+      "rankings": {
+        "funding": [
+          69
+        ]
+      },
+      "website": "https://persona.ai/",
+      "entityId": "persona-ai",
+      "sourceIds": [
+        "persona-ai"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "holiday-robotics",
+      "name": "Holiday Robotics",
+      "englishName": null,
+      "country": "韩国",
+      "detailUrl": "https://www.robothub.app/zh/companies/holiday-robotics",
+      "rankings": {
+        "funding": [
+          70
+        ]
+      },
+      "website": "https://holiday-robotics.com",
+      "entityId": "holiday-robotics",
+      "sourceIds": [
+        "holiday-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "atom-robotics",
+      "name": "阿童木机器人",
+      "englishName": "Atom Robotic",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/atom-robotics",
+      "rankings": {
+        "funding": [
+          71
+        ],
+        "valuation": [
+          30
+        ]
+      },
+      "website": "https://www.atomrobot.com",
+      "entityId": "atom-robotics",
+      "sourceIds": [
+        "atom-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "estun-coolbot",
+      "name": "埃斯顿酷卓",
+      "englishName": "Estun Coolbot",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/estun-coolbot",
+      "rankings": {
+        "funding": [
+          72
+        ]
+      },
+      "website": "https://www.codroid.ai",
+      "entityId": "estun-coolbot",
+      "sourceIds": [
+        "estun-coolbot"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "enchanted-tools",
+      "name": "Enchanted Tools",
+      "englishName": null,
+      "country": "法国",
+      "detailUrl": "https://www.robothub.app/zh/companies/enchanted-tools",
+      "rankings": {
+        "funding": [
+          73
+        ]
+      },
+      "website": "https://enchanted.tools/",
+      "entityId": "enchanted-tools",
+      "sourceIds": [
+        "enchanted-tools",
+        "enchanted-tools-youtube"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "mentee-robotics",
+      "name": "Mentee Robotics",
+      "englishName": null,
+      "country": "以色列",
+      "detailUrl": "https://www.robothub.app/zh/companies/mentee-robotics",
+      "rankings": {
+        "funding": [
+          74
+        ],
+        "valuation": [
+          23
+        ]
+      },
+      "website": "https://www.menteebot.com",
+      "entityId": "mentee-robotics",
+      "sourceIds": [
+        "mentee-robotics",
+        "mentee-robotics-youtube"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": false,
+      "reason": "候选新闻缺少现有采集器能稳定读取的完整发布日期；未使用月份、建站时间或页面更新日期补齐。"
+    },
+    {
+      "robothubSlug": "fauna-robotics",
+      "name": "Fauna Robotics",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/fauna-robotics",
+      "rankings": {
+        "funding": [
+          75
+        ]
+      },
+      "website": "https://faunarobotics.com/",
+      "entityId": "fauna-robotics",
+      "sourceIds": [
+        "fauna-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "swancor",
+      "name": "上纬新材",
+      "englishName": "Swancor",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/swancor",
+      "rankings": {
+        "funding": [
+          76
+        ]
+      },
+      "website": "https://www.swancor.com.cn",
+      "entityId": "swancor",
+      "sourceIds": [
+        "swancor"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "andromeda-robotics",
+      "name": "Andromeda Robotics",
+      "englishName": null,
+      "country": "澳大利亚",
+      "detailUrl": "https://www.robothub.app/zh/companies/andromeda-robotics",
+      "rankings": {
+        "funding": [
+          77
+        ]
+      },
+      "website": "https://andromedarobotics.ai/",
+      "entityId": "andromeda-robotics",
+      "sourceIds": [
+        "andromeda-robotics",
+        "andromeda-robotics-youtube"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": false,
+      "reason": "候选新闻缺少现有采集器能稳定读取的完整发布日期；未使用月份、建站时间或页面更新日期补齐。"
+    },
+    {
+      "robothubSlug": "zero-robotics",
+      "name": "零次方",
+      "englishName": "Zerith Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/zero-robotics",
+      "rankings": {
+        "funding": [
+          78
+        ]
+      },
+      "website": "https://www.zerith.com",
+      "entityId": "zerith-robotics",
+      "sourceIds": [
+        "zerith-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "cyan-robotics",
+      "name": "青心意创",
+      "englishName": "Cyan Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/cyan-robotics",
+      "rankings": {
+        "funding": [
+          79
+        ]
+      },
+      "website": "https://www.cyanborg.com/",
+      "entityId": "cyan-robotics",
+      "sourceIds": [
+        "cyan-robotics"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "wirobotics",
+      "name": "WIRobotics",
+      "englishName": null,
+      "country": "韩国",
+      "detailUrl": "https://www.robothub.app/zh/companies/wirobotics",
+      "rankings": {
+        "funding": [
+          80
+        ]
+      },
+      "website": "https://www.wirobotics.com",
+      "entityId": "wirobotics",
+      "sourceIds": [
+        "wirobotics"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "oversonic-robotics",
+      "name": "Oversonic Robotics",
+      "englishName": null,
+      "country": "意大利",
+      "detailUrl": "https://www.robothub.app/zh/companies/oversonic-robotics",
+      "rankings": {
+        "funding": [
+          81
+        ],
+        "valuation": [
+          37
+        ]
+      },
+      "website": "https://www.oversonicrobotics.com/",
+      "entityId": "oversonic-robotics",
+      "sourceIds": [
+        "oversonic-robotics",
+        "oversonic-robotics-youtube"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "foundation",
+      "name": "Foundation Robotics",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/foundation",
+      "rankings": {
+        "funding": [
+          82
+        ]
+      },
+      "website": "https://foundation.bot",
+      "entityId": "foundation",
+      "sourceIds": [
+        "foundation",
+        "foundation-youtube"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "engineered-arts",
+      "name": "Engineered Arts",
+      "englishName": null,
+      "country": "英国",
+      "detailUrl": "https://www.robothub.app/zh/companies/engineered-arts",
+      "rankings": {
+        "funding": [
+          83
+        ]
+      },
+      "website": "https://www.engineeredarts.com",
+      "entityId": "engineered-arts",
+      "sourceIds": [
+        "engineered-arts"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "minerva-humanoids",
+      "name": "Minerva Humanoids",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/minerva-humanoids",
+      "rankings": {
+        "funding": [
+          84
+        ]
+      },
+      "website": "https://www.minervahumanoids.com/",
+      "entityId": "minerva-humanoids",
+      "sourceIds": [
+        "minerva-humanoids"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "tlibot",
+      "name": "天链机器人",
+      "englishName": null,
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/tlibot",
+      "rankings": {
+        "funding": [
+          85
+        ]
+      },
+      "website": "https://www.tlibot.com/",
+      "entityId": "tlibot",
+      "nameStatus": "pending_confirmation",
+      "sourceIds": [
+        "tlibot"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "weijing-intelligence",
+      "name": "伟景智能",
+      "englishName": "vizumtech",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/weijing-intelligence",
+      "rankings": {
+        "funding": [
+          86
+        ]
+      },
+      "website": "http://www.vizumtech.com",
+      "entityId": "weijing-intelligence",
+      "sourceIds": [
+        "weijing-intelligence"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "clone-robotics",
+      "name": "Clone Robotics",
+      "englishName": null,
+      "country": "波兰",
+      "detailUrl": "https://www.robothub.app/zh/companies/clone-robotics",
+      "rankings": {
+        "funding": [
+          87
+        ]
+      },
+      "website": "https://www.clonerobotics.com",
+      "entityId": "clone-robotics",
+      "sourceIds": [
+        "clone-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "k-scale-labs",
+      "name": "K-Scale 实验室",
+      "englishName": "K-Scale Labs",
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/k-scale-labs",
+      "rankings": {
+        "funding": [
+          88
+        ]
+      },
+      "website": "https://kscale.ai",
+      "entityId": "k-scale-labs",
+      "sourceIds": [
+        "k-scale-labs"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。 官网连接检查失败。"
+    },
+    {
+      "robothubSlug": "tigerbot",
+      "name": "钛虎机器人",
+      "englishName": "Ti5robot",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/tigerbot",
+      "rankings": {
+        "funding": [
+          89
+        ]
+      },
+      "website": "https://www.ti5robot.com",
+      "entityId": "tigerbot",
+      "sourceIds": [
+        "tigerbot"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "realbotix",
+      "name": "Realbotix",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/realbotix",
+      "rankings": {
+        "funding": [
+          90
+        ]
+      },
+      "website": "https://www.realbotix.ai",
+      "entityId": "realbotix",
+      "sourceIds": [
+        "realbotix"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "mirrorme-technology",
+      "name": "镜识科技",
+      "englishName": "MirrorMe Technology",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/mirrorme-technology",
+      "rankings": {
+        "funding": [
+          91
+        ]
+      },
+      "website": "https://www.mirrormetech.com/",
+      "entityId": "mirrorme-technology",
+      "sourceIds": [
+        "mirrorme-technology"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "daka-robotics",
+      "name": "大咖机器人",
+      "englishName": "DAX Robotics",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/daka-robotics",
+      "rankings": {
+        "funding": [
+          92
+        ],
+        "valuation": [
+          36
+        ]
+      },
+      "website": "https://www.daxrobotics.cn/",
+      "entityId": "daka-robotics",
+      "sourceIds": [
+        "daka-robotics"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "tangible-robots",
+      "name": "Tangible Robots",
+      "englishName": null,
+      "country": "美国",
+      "detailUrl": "https://www.robothub.app/zh/companies/tangible-robots",
+      "rankings": {
+        "funding": [
+          93
+        ]
+      },
+      "website": "https://tangiblerobots.ai",
+      "entityId": "tangible-robots",
+      "sourceIds": [
+        "tangible-robots"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    },
+    {
+      "robothubSlug": "agile-technology-mut8p01o",
+      "name": "灵巧科技",
+      "englishName": "Agile Technology",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/agile-technology-mut8p01o",
+      "rankings": {
+        "funding": [
+          94
+        ],
+        "valuation": [
+          38
+        ]
+      },
+      "website": null,
+      "entityId": "agile-technology",
+      "sourceIds": [],
+      "status": "website_pending",
+      "reason": "详情页没有 Website；用户要求标记待确认，不猜测域名。"
+    },
+    {
+      "robothubSlug": "donut-robotics",
+      "name": "Donut Robotics",
+      "englishName": null,
+      "country": "日本",
+      "detailUrl": "https://www.robothub.app/zh/companies/donut-robotics",
+      "rankings": {
+        "funding": [
+          95
+        ]
+      },
+      "website": "https://www.donutrobotics.com/en",
+      "entityId": "donut-robotics",
+      "sourceIds": [
+        "donut-robotics"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "实际采集器已读取候选条目；前三条去重样本的标题、原文链接与完整发布日期通过检查。"
+    },
+    {
+      "robothubSlug": "chaoneng-robot",
+      "name": "超能机器人",
+      "englishName": "Chaoneng Robot",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/chaoneng-robot",
+      "rankings": {
+        "funding": [
+          96
+        ]
+      },
+      "website": "http://www.hncnbot.com",
+      "entityId": "chaoneng-robot",
+      "sourceIds": [
+        "chaoneng-robot"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "2026-10-12 先前取得样本，最终复测无有效文章列表，保留配置并暂停。"
+    },
+    {
+      "robothubSlug": "proxima-technology",
+      "name": "比邻星科技",
+      "englishName": "Blinx Technology",
+      "country": "中国",
+      "detailUrl": "https://www.robothub.app/zh/companies/proxima-technology",
+      "rankings": {
+        "funding": [
+          97
+        ]
+      },
+      "website": "http://www.blinx.cn",
+      "entityId": "proxima-technology",
+      "sourceIds": [
+        "proxima-technology"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": true,
+      "reason": "2026-10-12 真实应用解析验证通过并启用，详见 内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "tekntrash",
+      "name": "TeknTrash",
+      "englishName": null,
+      "country": "英国",
+      "detailUrl": "https://www.robothub.app/zh/companies/tekntrash",
+      "rankings": {
+        "funding": [
+          98
+        ]
+      },
+      "website": "https://www.tekntrash.com/",
+      "entityId": "tekntrash",
+      "sourceIds": [
+        "tekntrash"
+      ],
+      "status": "added_paused",
+      "collectorVerified": false,
+      "reason": "2026-10-26：HTTPS连接ECONNREFUSED，HTTP仅为空壳页面；改协议不能恢复新闻内容，未验证出独立替代。 见内部验收记录已移除"
+    },
+    {
+      "robothubSlug": "duatic",
+      "name": "Duatic",
+      "englishName": null,
+      "country": "瑞士",
+      "detailUrl": "https://www.robothub.app/zh/companies/duatic",
+      "rankings": {
+        "funding": [
+          99
+        ]
+      },
+      "website": "https://www.duatic.com",
+      "entityId": "duatic",
+      "sourceIds": [
+        "duatic",
+        "duatic-youtube"
+      ],
+      "status": "added_enabled",
+      "collectorVerified": false,
+      "reason": "已按 RobotHub 企业详情页 Website 登记官网；未验证可由现有采集器读取标题、原文链接和完整发布日期的新闻入口。"
+    }
+  ],
+  "connectionCheckedAt": "2026-10-15T13:53:21.850077Z",
+  "round129BaselineConnectionCheckedAt": "2026-10-12T06:55:36.606128Z",
+  "round129Report": "内部验收记录已移除",
+  "remediationCheckedAt": "2026-10-26T14:35:23.830Z"
+}

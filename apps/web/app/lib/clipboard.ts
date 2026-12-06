@@ -7,7 +7,10 @@ export async function copyText(text: string): Promise<void> {
     ta.value = text;
     document.body.appendChild(ta);
     ta.select();
-    document.execCommand("copy");
-    ta.remove();
+    try {
+      if (!document.execCommand("copy")) throw new Error("复制失败，请重试或手动复制");
+    } finally {
+      ta.remove();
+    }
   }
 }

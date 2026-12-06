@@ -22,8 +22,8 @@ import {
 } from "@aihot/backend/admin/auth";
 import { sendProblem } from "../http/respond.ts";
 
-/** Cookies are Secure whenever the site is served over HTTPS. */
-const secure = () => config.siteUrl.startsWith("https://");
+/** The browser checks Secure against this request's origin; trusted proxies provide the protocol. */
+const secure = (req: FastifyRequest) => req.protocol === "https";
 
 /**
  * Password attempts: at most 10 per client address and 50 in all per 15 minutes. The overall cap holds
@@ -73,9 +73,9 @@ export function adminHandler(fn: AdminHandler) {
 }
 
 /** Feishu sign-in: the state cookie, then Feishu's authorization page. */
-function feishuRedirect(reply: FastifyReply, returnTo: string) {
+function feishuRedirect(req: FastifyRequest, reply: FastifyReply, returnTo: string) {
   const { url, stateCookie } = loginRedirect(returnTo);
-  reply.header("Set-Cookie", cookie(STATE_COOKIE, stateCookie, 600, secure())).header("Cache-Control", "no-store");
+  reply.header("Set-Cookie", cookie(STATE_COOKIE, stateCookie, 600, secure(req))).header("Cache-Control", "no-store");
   return reply.redirect(url, 302);
 }
 
@@ -89,13 +89,14 @@ export function registerAdminAuth(app: FastifyInstance) {
       ?? (DEPLOYMENT.loginReturnHeader ? req.headers[DEPLOYMENT.loginReturnHeader.toLowerCase()] : undefined)
       ?? "/admin",
     );
-    if (feishuLoginConfigured() && !config.adminPassword) return feishuRedirect(reply, returnTo);
+    if (await sessionPrincipal(req.headers.cookie)) return reply.header("Cache-Control", "no-store").redirect(safeReturn(returnTo), 302);
+    if (feishuLoginConfigured() && !config.adminPassword) return feishuRedirect(req, reply, returnTo);
     return reply.header("Cache-Control", "no-store").redirect(loginPage(returnTo), 302);
   });
 
   app.get("/api/auth/options", async (_req, reply) => reply.header("Cache-Control", "no-store").send({ password: !!config.adminPassword, feishu: feishuLoginConfigured() }));
 
-  // The sign-in form posts as a plain HTML form; only this route reads that format.
+  // The sign-in and sign-out forms post as plain HTML forms; only these routes read that format.
   app.register(async (form) => {
     form.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string", bodyLimit: 16 * 1024 }, (_req, body, done) => {
       done(null, Object.fromEntries(new URLSearchParams(String(body))));
@@ -107,12 +108,18 @@ export function registerAdminAuth(app: FastifyInstance) {
       if (tooManyAttempts(String(req.ip))) return reply.redirect(loginPage(returnTo, "too-many"), 303);
       try {
         const { token, returnTo: target } = await passwordLogin(String(b.password ?? ""), returnTo, req.headers["user-agent"]);
-        reply.header("Set-Cookie", cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400, secure()));
+        reply.header("Set-Cookie", cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400, secure(req)));
         return reply.redirect(target, 303);
       } catch (error) {
         if (!(error instanceof LoginRejected)) req.log.error({ err: error }, "admin login failed");
         return reply.redirect(loginPage(returnTo, error instanceof LoginRejected && /ADMIN_PASSWORD/.test(error.message) ? "unset" : "wrong"), 303);
       }
+    });
+    // Signing out is a plain form too: outside this scope its empty urlencoded body would be a 415.
+    form.post("/api/auth/logout", async (req, reply) => {
+      await endSession(req.headers.cookie);
+      reply.header("Set-Cookie", cookie(SESSION_COOKIE, "", 0, secure(req))).header("Cache-Control", "no-store");
+      return reply.redirect("/", 303);
     });
   });
 
@@ -120,7 +127,7 @@ export function registerAdminAuth(app: FastifyInstance) {
   app.get("/api/auth/feishu", async (req, reply) => {
     const returnTo = String((req.query as Record<string, string>).return ?? "/admin");
     if (!feishuLoginConfigured()) return reply.header("Cache-Control", "no-store").redirect(loginPage(returnTo), 302);
-    return feishuRedirect(reply, returnTo);
+    return feishuRedirect(req, reply, returnTo);
   });
 
   // The callback registered in the Feishu open platform: the state cookie comes back here.
@@ -129,7 +136,7 @@ export function registerAdminAuth(app: FastifyInstance) {
     reply.header("Cache-Control", "no-store");
     try {
       const { token, returnTo } = await completeLogin(String(q.code ?? ""), String(q.state ?? ""), parseCookies(req.headers.cookie)[STATE_COOKIE], req.headers["user-agent"]);
-      reply.header("Set-Cookie", [cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400, secure()), cookie(STATE_COOKIE, "", 0, secure())]);
+      reply.header("Set-Cookie", [cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400, secure(req)), cookie(STATE_COOKIE, "", 0, secure(req))]);
       return reply.redirect(returnTo, 302);
     } catch (error) {
       const message = error instanceof LoginRejected ? error.message : "登录失败，请稍后再试";
@@ -144,12 +151,6 @@ export function registerAdminAuth(app: FastifyInstance) {
     reply.header("Cache-Control", "no-store");
     const admin = await sessionPrincipal(req.headers.cookie);
     return reply.code(admin && !admin.dev ? 204 : 401).send();
-  });
-
-  app.post("/api/auth/logout", async (req, reply) => {
-    await endSession(req.headers.cookie);
-    reply.header("Set-Cookie", cookie(SESSION_COOKIE, "", 0, secure())).header("Cache-Control", "no-store");
-    return reply.redirect("/", 303);
   });
 
   app.get("/api/admin/me", adminHandler(async (_req, _reply, admin): Promise<AdminMe> => ({ name: admin.name, csrf: admin.csrf, dev: admin.dev })));

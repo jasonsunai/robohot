@@ -1,3 +1,4 @@
+import { useLocale } from "../../lib/use-locale";
 import type { ReactNode } from "react";
 
 type Tone = "selected" | "accent" | "amber" | "hot" | "ok" | "neutral";
@@ -23,14 +24,16 @@ export function Badge({ tone = "neutral", dot = false, children, className = "",
 
 /** The "精选" mark on a report. */
 export function SelectedBadge() {
+  const { locale, english, text: copy, path: localPath, categoryLabel } = useLocale();
   return (
     <Badge tone="selected" dot>
-      精选
+      {copy("精选", "Featured")}
     </Badge>
   );
 }
 
 /** A selected report whose fact is shown by another report (the one holding its selected seat). */
 export function SameEventBadge() {
-  return <Badge title="同一新闻已有精选代表">同新闻</Badge>;
+  const { locale, english, text: copy, path: localPath, categoryLabel } = useLocale();
+  return <Badge title={copy("同一新闻已有精选代表", "Another report represents this event")}>{copy("同新闻", "Same event")}</Badge>;
 }

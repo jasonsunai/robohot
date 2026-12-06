@@ -9,8 +9,8 @@ import { CONTACT_ALIASES, PUBLIC_INTERFACE_VERSION } from "@aihot/contracts/http
 import { PUBLIC_API_CATEGORY_KEYS } from "@aihot/contracts/taxonomy";
 import { REPO_ROOT, config } from "@aihot/backend/config";
 import { applyPublicHeaders, sendTextWithEtag } from "../http/respond.ts";
-import { loadSitemap } from "@aihot/backend/publication/sitemap";
-import { llmsTxt, loadLlmsAvailability } from "@aihot/backend/publication/llms";
+import { bilingualSitemapIndex, bilingualSitemapShard, loadSitemap } from "@aihot/backend/publication/sitemap";
+import { llmsTxt, llmsTxtEn, loadLlmsAvailability } from "@aihot/backend/publication/llms";
 import { loadContact } from "@aihot/backend/site/contact";
 
 const PUBLIC = path.join(REPO_ROOT, "site/public");
@@ -86,6 +86,20 @@ async function loadFile(file: string, fill = false): Promise<Entry> {
   return entry;
 }
 
+function chineseOpenApi(entry: Entry): Entry {
+  const doc = JSON.parse(entry.body.toString("utf8")) as {
+    paths: Record<string, { get: { description: string; parameters: Array<{ name?: string }> } }>;
+  };
+  const snapshot = doc.paths["/api/v1/selected/snapshot"]!.get;
+  snapshot.parameters = snapshot.parameters.filter((parameter) => parameter.name !== "lang");
+  snapshot.description = "One-time bootstrap for clients that keep a complete local copy of the selected set. Page through it once with limit (default 500, max 1000) until hasMore is false, keep the cursor from the first page, then stay current with /api/v1/selected/changes. The full set runs to several thousand items; fields=minimal keeps the bootstrap small. For today's picks, use /api/v1/items.";
+  const changes = doc.paths["/api/v1/selected/changes"]!.get;
+  changes.parameters = changes.parameters.filter((parameter) => parameter.name !== "lang");
+  changes.description = "Adds, edits and removals since the snapshot cursor. Apply a page, then save the returned cursor. The cursor is a ledger watermark and does not expire on a timer. On 409 snapshot_required, re-bootstrap from /api/v1/selected/snapshot.";
+  const body = Buffer.from(JSON.stringify(doc, null, 2));
+  return { body, etag: etagOf(body) };
+}
+
 function sendEntry(req: FastifyRequest, reply: FastifyReply, entry: Entry, opts: { type: string; cacheControl: string; publicApi?: boolean }) {
   if (opts.publicApi) applyPublicHeaders(reply);
   reply.header("Content-Type", opts.type);
@@ -109,6 +123,9 @@ export async function sendFile(req: FastifyRequest, reply: FastifyReply, file: s
 export function registerStatic(app: FastifyInstance) {
   app.get("/sitemap.xml", async (req, reply) => {
     try {
+      if (process.env.ENGLISH_PUBLIC_ENABLED === "true") {
+        return sendTextWithEtag(req, reply, await bilingualSitemapIndex(), { etagPrefix: "sitemap-index", cacheControl: "no-store", contentType: "application/xml" });
+      }
       const { xml, expiresAt } = await loadSitemap();
       const seconds = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
       return sendTextWithEtag(req, reply, xml, { etagPrefix: "sitemap", cacheControl: seconds > 0 ? `public, max-age=0, s-maxage=${seconds}, must-revalidate` : "no-store", contentType: "application/xml" });
@@ -118,18 +135,50 @@ export function registerStatic(app: FastifyInstance) {
     }
   });
 
+  const sitemapShard = async (req: FastifyRequest<{ Params: { file: string } }>, reply: FastifyReply) => {
+    const match = /^(zh|en)-([1-9]\d*)\.xml$/.exec(req.params.file);
+    if (!match) return reply.code(404).header("Cache-Control", "no-store").send("Not found");
+    if (match[1] === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") return reply.code(404).header("Cache-Control", "no-store").send("Not found");
+    try {
+      const xml = await bilingualSitemapShard(match[1]! as "zh" | "en", Number(match[2]));
+      if (!xml) return reply.code(404).header("Cache-Control", "no-store").send("Not found");
+      return sendTextWithEtag(req, reply, xml, { etagPrefix: `sitemap-${match[1]}-${match[2]}`, cacheControl: "no-store", contentType: "application/xml" });
+    } catch (error) {
+      req.log.error({ err: error }, "sitemap shard unavailable");
+      return reply.code(503).header("Retry-After", "300").header("Cache-Control", "no-store").send("Sitemap temporarily unavailable");
+    }
+  };
+  app.get("/sitemap-:file", sitemapShard);
+  app.get("/sitemaps/:file", sitemapShard);
+
   app.get("/llms.txt", async (req, reply) => {
     const text = llmsTxt(await loadLlmsAvailability());
     applyPublicHeaders(reply, { cors: false });
     // Cached like /openapi-v1.json: a release that adds an ability is described everywhere within minutes.
     return sendTextWithEtag(req, reply, text, { etagPrefix: "llms", cacheControl: "public, max-age=300, must-revalidate", contentType: "text/plain; charset=utf-8" });
   });
+  app.get("/en/llms.txt", async (req, reply) => {
+    reply.header("X-Robots-Tag", "noindex");
+    if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
+    applyPublicHeaders(reply, { cors: false });
+    return sendTextWithEtag(req, reply, llmsTxtEn(), { etagPrefix: "llms-en", cacheControl: "no-store", contentType: "text/plain; charset=utf-8" });
+  });
 
   // The site's public files (site/public/), placeholders filled in; one the site does not have is a 404.
   app.get("/robots.txt", (req, reply) => sendFile(req, reply, path.join(PUBLIC, "robots.txt"), { cacheControl: "public, max-age=3600", fill: true }));
   app.get("/.well-known/security.txt", (req, reply) => sendFile(req, reply, path.join(PUBLIC, ".well-known/security.txt"), { cacheControl: "public, max-age=86400", fill: true }));
   app.get("/manifest.webmanifest", (req, reply) => sendFile(req, reply, path.join(PUBLIC, "manifest.webmanifest"), { cacheControl: "public, max-age=86400, stale-while-revalidate=604800", fill: true }));
-  app.get("/openapi-v1.json", (req, reply) => sendFile(req, reply, path.join(PUBLIC, "openapi-v1.json"), { cacheControl: "public, max-age=300, must-revalidate", publicApi: true, fill: true }));
+  app.get("/openapi-v1.json", async (req, reply) => {
+    let entry: Entry;
+    try {
+      entry = await loadFile(path.join(PUBLIC, "openapi-v1.json"), true);
+    } catch {
+      return reply.code(404).type("text/plain; charset=utf-8").send("Not found");
+    }
+    return sendEntry(req, reply, process.env.ENGLISH_PUBLIC_ENABLED === "true" ? entry : chineseOpenApi(entry), {
+      type: TYPES[".json"]!, cacheControl: "no-store", publicApi: true,
+    });
+  });
 
   // IndexNow proves the key by a file at the site root named after it (INDEXNOW_KEY).
   if (config.indexNowKey) {

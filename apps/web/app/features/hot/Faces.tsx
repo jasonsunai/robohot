@@ -1,3 +1,4 @@
+import { useLocale } from "../../lib/use-locale";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HOT_FACE_LIMIT, type HotParticipant } from "@aihot/contracts/site";
@@ -38,6 +39,7 @@ export function Faces({ participants, total, size = 24, interactive = true }: { 
 }
 
 function FacesButton({ participants, total, names, children }: { participants: HotParticipant[]; total: number; names: string; children: React.ReactNode }) {
+  const { text: ui } = useLocale();
   // Where the list opens: under the faces, kept on screen; fixed, so a card's clipping never hides it.
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const open = at !== null;
@@ -86,20 +88,20 @@ function FacesButton({ participants, total, names, children }: { participants: H
         {children}
       </button>
       {open && createPortal(
-        <span ref={popup} id={id} role="dialog" aria-label="参与讨论的来源" style={at} className="fixed z-50 max-h-[240px] w-[240px] overflow-y-auto rounded-control border border-line bg-raised p-3 text-[12.5px] leading-relaxed text-ink-2 shadow-[var(--shadow-pop)]">
+        <span ref={popup} id={id} role="dialog" aria-label={ui("参与讨论的来源", "Discussion sources")} style={at} className="fixed z-50 max-h-[240px] w-[240px] overflow-y-auto rounded-control border border-line bg-raised p-3 text-[12.5px] leading-relaxed text-ink-2 shadow-[var(--shadow-pop)]">
           {editorial.length > 0 && (
             <>
-              <span className="block text-[11.5px] font-semibold text-ink-4">精选组</span>
+              <span className="block text-[11.5px] font-semibold text-ink-4">{ui("精选组", "Editorial sources")}</span>
               <span className="mt-0.5 block">{editorial.map((p) => p.name).join("、")}</span>
             </>
           )}
           {signal.length > 0 && (
             <>
-              <span className={`block text-[11.5px] font-semibold text-ink-4 ${editorial.length ? "mt-2" : ""}`}>氛围组</span>
+              <span className={`block text-[11.5px] font-semibold text-ink-4 ${editorial.length ? "mt-2" : ""}`}>{ui("氛围组", "Activity sources")}</span>
               <span className="mt-0.5 block">{signal.map((p) => p.name).join("、")}</span>
             </>
           )}
-          {more > 0 && <span className="mt-2 block text-[11.5px] text-ink-4">另有 {more} 位未列出</span>}
+          {more > 0 && <span className="mt-2 block text-[11.5px] text-ink-4">{ui("另有", "Plus ")} {more} {ui("位未列出", " others")}</span>}
         </span>, document.body
       )}
     </span>

@@ -1,6 +1,6 @@
 // RSS routes. Unknown query parameters are accepted and never change content.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { feedCacheControl, isFeedCategory, itemFeed, reportFeed, type ItemFeedKind } from "@aihot/backend/publication/feeds";
+import { englishItemFeed, englishReportFeed, feedCacheControl, isFeedCategory, itemFeed, reportFeed, type ItemFeedKind } from "@aihot/backend/publication/feeds";
 import { requestNotice, serverModules } from "@aihot/backend/modules";
 import { applyPublicHeaders, sendTextWithEtag } from "../http/respond.ts";
 
@@ -33,7 +33,37 @@ export function registerFeeds(app: FastifyInstance) {
   app.get("/feed.xml", item("selected"));
   app.get("/feed/full.xml", item("selected-full"));
   app.get("/feed/all.xml", item("all"));
+  for (const full of [false, true]) {
+    const base = full ? "/en/feed/full" : "/en/feed";
+    app.get(`${base}.xml`, async (req, reply) => {
+      reply.header("X-Robots-Tag", "noindex");
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
+      try { return await sendFeed(req, reply, await englishItemFeed(full), "no-store"); }
+      catch (error) { req.log.error({ err: error }, "English feed error"); return feedError(reply); }
+    });
+    app.get(`${base}/category/:file`, async (req, reply) => {
+      reply.header("X-Robots-Tag", "noindex");
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
+      const file = (req.params as { file: string }).file;
+      const category = file.endsWith(".xml") ? file.slice(0, -4) : "";
+      if (!isFeedCategory(category)) return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
+      try { return await sendFeed(req, reply, await englishItemFeed(full, category), "no-store"); }
+      catch (error) { req.log.error({ err: error }, "English category feed error"); return feedError(reply); }
+    });
+  }
+  app.get("/en/feed/all.xml", async (req, reply) => {
+    reply.header("X-Robots-Tag", "noindex");
+    if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
+    try { return await sendFeed(req, reply, await englishItemFeed(false, null, new Date(), "all"), "no-store"); }
+    catch (error) { req.log.error({ err: error }, "English all feed error"); return feedError(reply); }
+  });
   for (const kind of ["daily", "weekly", "monthly"] as const) {
+    app.get(`/en/feed/${kind}.xml`, async (req, reply) => {
+      reply.header("X-Robots-Tag", "noindex");
+      if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return reply.code(404).header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send("Not found");
+      try { return await sendFeed(req, reply, await englishReportFeed(kind), "no-store"); }
+      catch (error) { req.log.error({ err: error }, "English report feed error"); return feedError(reply); }
+    });
     app.get(`/feed/${kind}.xml`, async (req, reply) => {
       try {
         return await sendFeed(req, reply, await reportFeed(kind, noticeFor(req)), feedCacheControl(kind));

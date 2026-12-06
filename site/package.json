@@ -3,6 +3,11 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
+  "dependencies": {
+    "@aihot/robotics-sources": "*",
+    "@aihot/selection-calibration": "*",
+    "@aihot/umami": "*"
+  },
   "exports": {
     ".": "./site.ts",
     "./models": "./models.ts",

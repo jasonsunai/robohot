@@ -3,6 +3,7 @@
 // teal dot in a ring, the rest are faint. Hover names the day and its issue; a click opens it. Drawn
 // on a canvas in the same dot language as the nameplate; the archive column is the accessible way
 // to the same issues.
+import { useLocale } from "../../lib/use-locale";
 import { useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import type { ReportNavigationEntry, ReportKind } from "@aihot/contracts/site";
@@ -14,7 +15,8 @@ const INTRO_MS = 700;
 const easeOutBack = (p: number) => 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2;
 
 export function IssueDots({ kind, reportKey, issueNumber, index, className = "" }: { kind: ReportKind; reportKey: string; issueNumber: number; index: ReportNavigationEntry[]; className?: string }) {
-  const grid = useMemo(() => periodGrid(kind, reportKey, index, issueNumber), [kind, reportKey, index, issueNumber]);
+  const { locale, path: localPath } = useLocale();
+  const grid = useMemo(() => periodGrid(kind, reportKey, index, issueNumber, locale), [kind, reportKey, index, issueNumber, locale]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const navigate = useNavigate();
   const rows = Math.ceil(grid.cells.length / grid.columns);
@@ -114,7 +116,7 @@ export function IssueDots({ kind, reportKey, issueNumber, index, className = "" 
     };
     const onClick = (e: MouseEvent) => {
       const c = cells[cellAt(e)];
-      if (c?.key && c.state === "issue") navigate(`${KIND_PATH[kind]}/${c.key}`);
+      if (c?.key && c.state === "issue") navigate(localPath(`${KIND_PATH[kind]}/${c.key}`));
     };
 
     const resize = new ResizeObserver(() => {
@@ -148,7 +150,7 @@ export function IssueDots({ kind, reportKey, issueNumber, index, className = "" 
       canvas.removeEventListener("pointerleave", onLeave);
       canvas.removeEventListener("click", onClick);
     };
-  }, [grid, rows, kind, navigate]);
+  }, [grid, rows, kind, navigate, locale]);
 
   return (
     <div className={className}>

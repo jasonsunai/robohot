@@ -6,7 +6,7 @@
 // page's code: the page waits for its parts while its own code loads (site-modules.ts `loadParts`) and then
 // renders them like any import.
 import type { ComponentType, ReactNode } from "react";
-import type { TopicSummary } from "@aihot/contracts/site";
+import type { ReportDetail, TopicSummary } from "@aihot/contracts/site";
 import type { NavItem, Tab } from "./components/shell/nav";
 
 export interface AdminNavEntry {
@@ -127,6 +127,10 @@ export interface WebModule {
     groups?: Array<{ group: string; items: AdminNavEntry[] }>;
     /** Entries in the 内容 group, after the engine's 信源. */
     content?: AdminNavEntry[];
+    /** Entries in the 系统 group, after the engine's 模型与评测. */
+    system?: AdminNavEntry[];
+    /** Lazy actions for a diagnosed article; full material is fetched only when opened. */
+    contentActions?: Part<ComponentType<{ id: string; revision: number }>>;
     /** Its part of the runs page, drawn from what its server module's admin.runs returns. */
     runs?: Part<ComponentType<{ data: unknown }>>;
     /** The page the admin opens on instead of the sources (routes/admin/index.tsx); the first module's wins. */
@@ -147,6 +151,8 @@ export interface WebModule {
   };
   agent?: Part<AgentPart>;
   topicPage?: Part<TopicPagePart>;
+  homeIntro?: Part<ComponentType>;
+  reportActions?: Part<ComponentType<{ report: ReportDetail }>>;
   /** Paths of the marks it serves that are drawn in white, for a dark tile (components/BrandMark.tsx). */
   darkMarks?: string[];
   /** The starred page (routes/starred.tsx): buttons ahead of 导入文件 that bring stars in from elsewhere, each resolving to the line it reports. */

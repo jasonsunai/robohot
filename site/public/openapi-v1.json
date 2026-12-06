@@ -19,7 +19,7 @@
     "/api/v1/items": {
       "get": {
         "operationId": "items",
-        "summary": "List recent public AI items",
+        "summary": "List recent public robotics items",
         "description": "Start here for feeds, widgets and 'what is new' views. Covers the last 7 days only. Send If-None-Match and you get a 304 with an empty body whenever nothing changed. To follow new items, page back with cursor only until you reach an id you already have. Do not use this to maintain a complete local copy of the selected set: it is windowed, so anything older than 7 days silently falls out. Use /api/v1/selected/snapshot plus /api/v1/selected/changes for that.",
         "parameters": [
           {
@@ -2189,13 +2189,23 @@
       "get": {
         "operationId": "selectedSnapshot",
         "summary": "Fetch the current selected-item snapshot, one page at a time",
-        "description": "One-time bootstrap for clients that keep a complete local copy of the selected set. Not a browsing endpoint and not something to poll: page through it once with limit (default 500, max 1000) until hasMore is false, keep the cursor from the FIRST page, then stay current with /api/v1/selected/changes. The full set runs to several thousand items and only grows; fields=minimal keeps the bootstrap small. A widget that just shows today's picks does not need this at all — use /api/v1/items.",
+        "description": "One-time bootstrap for clients that keep a complete local copy of the selected set. Not a browsing endpoint and not something to poll: page through it once with limit (default 500, max 1000) until hasMore is false, keep the cursor from the FIRST page, then stay current with /api/v1/selected/changes using the same lang. Chinese is the default; lang=en uses a separate English ledger and cursor, and is available only after the English site opens. The full set runs to several thousand items and only grows; fields=minimal keeps the bootstrap small. A widget that just shows today's picks does not need this at all — use /api/v1/items.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ActorUserAgent"
           },
           {
             "$ref": "#/components/parameters/IfNoneMatch"
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["zh-CN", "en"],
+              "default": "zh-CN"
+            },
+            "description": "Response language and cursor namespace. English returns only current ready content."
           },
           {
             "name": "fields",
@@ -2396,13 +2406,23 @@
       "get": {
         "operationId": "selectedChanges",
         "summary": "Fetch atomic selected-item changes",
-        "description": "Adds, edits and removals since your cursor, so a local copy stays correct without re-downloading anything. Apply a page, then save the returned cursor — never the other way round. The cursor is a ledger watermark, not a session: it does not expire on a timer, so a client may go offline for days and resume exactly where it stopped. On 409 snapshot_required, re-bootstrap from /api/v1/selected/snapshot; that response is the only signal that resuming is no longer safe.",
+        "description": "Adds, edits and removals since your cursor, so a local copy stays correct without re-downloading anything. Use the same lang as the snapshot: Chinese and English have separate ledgers and incompatible cursors. Apply a page, then save the returned cursor — never the other way round. The cursor is a ledger watermark, not a session: it does not expire on a timer, so a client may go offline for days and resume exactly where it stopped. On 409 snapshot_required, re-bootstrap from /api/v1/selected/snapshot; that response is the only signal that resuming is no longer safe.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ActorUserAgent"
           },
           {
             "$ref": "#/components/parameters/IfNoneMatch"
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["zh-CN", "en"],
+              "default": "zh-CN"
+            },
+            "description": "Must match the language used to obtain the snapshot cursor."
           },
           {
             "name": "cursor",

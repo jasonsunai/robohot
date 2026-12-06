@@ -22,7 +22,7 @@ export const meta: Route.MetaFunction = () => [{ title: `${SITE.name} 后台` },
 
 export const headers: Route.HeadersFunction = () => ({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" });
 
-/** The admin navigation: the modules' own groups first, their content entries after 信源. */
+/** The admin navigation: module groups first, content after 信源, system after 模型与评测. */
 const nav = (): Array<{ group: string; items: AdminNavEntry[] }> => [
   ...webModules().flatMap((m) => m.admin?.groups ?? []),
   {
@@ -39,6 +39,7 @@ const nav = (): Array<{ group: string; items: AdminNavEntry[] }> => [
     items: [
       { to: "/admin/runs", label: "运行", count: "runs", tone: "bad" },
       { to: "/admin/models", label: "模型与评测" },
+      ...webModules().flatMap((m) => m.admin?.system ?? []),
       { to: "/admin/selectbench", label: "SelectBench" },
       { to: "/admin/settings", label: "设置" },
       { to: "/admin/audit", label: "审计记录" },

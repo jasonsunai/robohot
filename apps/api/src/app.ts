@@ -56,6 +56,21 @@ export async function buildApp(): Promise<FastifyInstance> {
     return child;
   });
 
+  // Existing Chinese caches have no deployment-wide purge. Once English opens, revoke-sensitive
+  // public reads in either language must not create a new shared copy after a withdrawal.
+  app.addHook("onSend", async (req, reply, payload) => {
+    if (process.env.ENGLISH_PUBLIC_ENABLED !== "true" || (req.method !== "GET" && req.method !== "HEAD")) return payload;
+    const path = (req.raw.url ?? "").split("?")[0] ?? "";
+    const dynamic = (path.startsWith("/api/") && !path.startsWith("/api/img-proxy/")) ||
+      path.startsWith("/og/") || path.startsWith("/sitemaps/") || path.startsWith("/sitemap-") ||
+      path.startsWith("/feed/") || path.startsWith("/en/feed/") ||
+      path === "/feed.xml" || path === "/en/feed.xml" || path === "/sitemap.xml" ||
+      path === "/llms.txt" || path === "/en/llms.txt" || path === "/robots.txt" ||
+      path === "/openapi-v1.json" || /^\/(?:en\/)?items\/[^/]+\/markdown$/.test(path);
+    if (dynamic) reply.header("Cache-Control", "no-store").header("X-Accel-Expires", "0");
+    return payload;
+  });
+
   app.addHook("onResponse", async (req, reply) => {
     const path = (req.raw.url ?? "").split("?")[0] ?? "/";
     // The reverse proxy logs every request; the process only notes the slow and the failed.

@@ -43,7 +43,7 @@ export default function SelectBenchRun({ loaderData: d }: Route.ComponentProps) 
   return (
     <AdminPage
       title={d.run.label}
-      subtitle={<>{bj(d.run.created_at, true)} · {d.run.split ?? "—"} · {num(d.run.sample_size)} 条 · 提示 {d.run.prompt_version ?? "未记录"} · <Link className="text-accent" to="/admin/selectbench">全部运行</Link></>}
+      subtitle={<>{bj(d.run.created_at, true)} · {d.run.split ?? "—"} · {num(d.run.sample_size)} 条 · {String(d.run.summary[d.run.models[0] ?? ""]?.evaluatorVersion ?? "评测口径未记录")} · 提示 {d.run.prompt_version ?? "未记录"} · <Link className="text-accent" to="/admin/selectbench">全部运行</Link></>}
     >
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {d.run.models.map((m) => {

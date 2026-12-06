@@ -8,12 +8,17 @@ import { sql, type Db } from "../db.ts";
 import { shutdownSignal } from "../lib/shutdown.ts";
 import { logError } from "../lib/log-error.ts";
 import { serverModules, type ModuleQueue } from "../modules.ts";
+import { BudgetExceededError, ReceiptBusyError } from "../providers/receipts.ts";
+import { runOwner } from "./runs.ts";
 export { shutdownSignal } from "../lib/shutdown.ts";
 
 let boss: PgBoss | null = null;
 let starting: Promise<PgBoss> | null = null;
 
 export interface JobData {
+  "translation.copy": { articleId: string; lang: "en" };
+  "translation.body": { articleId: string; lang: "zh" | "en"; repairRevision?: number; repairMode?: "alternate" };
+  "translation.story": { storyId: number; inputHash: string };
   "content.analyze": { articleId: string; attemptTag?: string };
   "content.extract-body": { articleId: string };
   "events.group": { articleId: string; signalOnly?: boolean };
@@ -28,6 +33,9 @@ export interface JobData {
 export type QueueName = keyof JobData;
 
 export const QUEUES = {
+  translateCopy: "translation.copy",
+  translateBody: "translation.body",
+  translateStory: "translation.story",
   analyze: "content.analyze",
   extractBody: "content.extract-body",
   group: "events.group",
@@ -44,6 +52,9 @@ export type QueueOptions = NonNullable<Parameters<PgBoss["createQueue"]>[1]>;
 
 /** Queue definitions in one place; created on first use by any process. */
 const QUEUE_OPTIONS: Record<QueueName, QueueOptions> = {
+  [QUEUES.translateCopy]: { policy: "short", retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 600 },
+  [QUEUES.translateBody]: { policy: "short", retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 900 },
+  [QUEUES.translateStory]: { policy: "short", retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 600 },
   [QUEUES.analyze]: { policy: "short", retryLimit: 4, retryDelay: 30, retryBackoff: true, expireInSeconds: 600 },
   [QUEUES.extractBody]: { policy: "short", retryLimit: 2, retryDelay: 120, expireInSeconds: 300 },
   [QUEUES.group]: { policy: "short", retryLimit: 4, retryDelay: 20, retryBackoff: true, expireInSeconds: 600 },
@@ -135,6 +146,13 @@ export async function enqueue<Q extends QueueName>(name: Q, data: JobData[Q], op
   return b.send(name, data, tx ? { ...options, db: queueDb(tx) } : options);
 }
 
+/** Raise the priority of a pending singleton without changing its scheduled time or payload. */
+export async function promoteQueued<Q extends QueueName>(name: Q, singletonKey: string, priority: number, tx: Db): Promise<void> {
+  await ensureQueue(name);
+  const b = await getBoss();
+  await b.update(name, undefined, { singletonKey, match: "all", priority, db: queueDb(tx) });
+}
+
 /** Enqueues a job on a module's queue. With `tx`, the job commits atomically with the caller's business write. */
 export async function enqueueOn<T extends object>(queue: ModuleQueue<T>, data: T, options: SendOptions = {}, tx?: Db): Promise<string | null> {
   await ensureQueue(queue.name, queue.options);
@@ -180,15 +198,18 @@ export async function workModuleQueues(boss: PgBoss): Promise<void> {
 
 // Scheduled task bookkeeping: every run leaves a row, so operators see the latest result.
 
-export async function recordRun<T>(job: string, fn: () => Promise<T>): Promise<T> {
-  const [row] = await sql<{ id: number }[]>`INSERT INTO job_runs (job) VALUES (${job}) RETURNING id`;
+export async function recordRun<T>(job: string, fn: () => Promise<T>,
+  classify?: (result: T) => { status: "ok" | "failed" | "skipped"; error?: string }, errorPrefix?: string): Promise<T> {
+  const [row] = await sql<{ id: number }[]>`INSERT INTO job_runs (job, detail) VALUES (${job}, ${sql.json({ owner: await runOwner() })}) RETURNING id`;
   try {
     const result = await fn();
-    const detail = result && typeof result === "object" ? result : { result };
-    await sql`UPDATE job_runs SET status = 'ok', finished_at = now(), detail = ${sql.json(detail as never)} WHERE id = ${row!.id}`;
+    const detail = result && typeof result === "object" && !Array.isArray(result) ? result : { result };
+    const outcome = classify?.(result) ?? { status: "ok" as const };
+    await sql`UPDATE job_runs SET status = ${outcome.status}, error = ${outcome.error ?? null}, finished_at = now(), detail = ${sql.json(detail as never)} || jsonb_build_object('owner', detail->'owner') WHERE id = ${row!.id} AND status = 'running'`;
     return result;
   } catch (error) {
-    await sql`UPDATE job_runs SET status = 'failed', finished_at = now(), error = ${String(error).slice(0, 4000)} WHERE id = ${row!.id}`;
+    const message = `${errorPrefix ? `${errorPrefix}: ` : ""}${String(error)}`.slice(0, 4000);
+    await sql`UPDATE job_runs SET status = ${error instanceof BudgetExceededError || error instanceof ReceiptBusyError ? "skipped" : "failed"}, finished_at = now(), error = ${message} WHERE id = ${row!.id} AND status = 'running'`;
     throw error;
   }
 }

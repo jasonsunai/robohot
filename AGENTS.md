@@ -2,6 +2,10 @@
 
 这是一个行业热点网站的框架：采集信源、用模型筛选和写作、归组事件、出日报周报月报，并通过网站、RSS、公开 API、Agent Markdown 和 MCP 对外提供。默认配置是一个 AI 行业的示例站。先读 README，再按任务读 `docs/` 里对应的文档。
 
+## 本站文档存放约定
+
+本站新增文档不要放入仓库根目录或 `docs/` 根目录。需要记录时，放在与代码相邻的模块目录或独立的非公开工作区，并避免提交生产环境、账号、个人联系方式或验收原始数据。根目录的 `AGENTS.md` 保留原位置作为 Agent 入口。
+
 ## 最常见的任务：改成另一个行业
 
 按 `docs/customize.md` 的顺序做。这个站自己的东西在 `site/`：站名文案（`site.ts`）、每一步的模型（`models.ts`）、品牌与 Logo（`brand/`）、条款页（`pages/`）、发布在网站根目录的固定文件（`public/`，替换占位符后发布）、更新日志（`changelog.json`）。行业知识在 `industry/`：分类标签（`taxonomy.ts`）、主题（`topics.json`）、示范信源（`sources.json`）、提示词（`prompts/`）、门槛（`selection.ts`）。通常不需要改 `apps/` 和 `packages/`；框架里没有、只有这个站要的功能，做成模块放进 `modules/`（`docs/architecture.md` 的“模块”）。
@@ -40,6 +44,19 @@
 ## 写代码
 
 匹配周围代码的写法、命名和注释密度。选能清楚解决问题的简单方案，只定义正在使用的抽象。验证改动涉及的重要行为，不为简单的样式改动写测试。
+
+## 提交变更
+
+创建 Git commit 时，提交说明除了用一句话概括整体目的，还要分条列出主要变更，让读者能快速看出提交包含的工作。变更较多时按功能或目录归类；验证结果可另列一条。示例：
+
+```text
+feat: add calibration tools
+
+- Add the sample and prompt management page
+- Support running and comparing evaluation variants
+- Add deployment and database reset scripts
+- Verify with typecheck and focused tests
+```
 
 ## 给本仓库提 PR
 

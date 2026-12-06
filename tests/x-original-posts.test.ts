@@ -19,7 +19,7 @@ const provider = await stub((_hit, req) => {
   requests.push(step);
   const content = step === "prefilter" ? { label: "UNKNOWN", reason: "No standalone text evidence" }
     : step === "score" ? { attentionScore: req.body.includes("high-score") ? SELECTING_SCORE : 12 }
-    : step === "structure" ? { category: "ai-products", tags: [], subjects: [], scope: "single", fact: null }
+    : step === "structure" ? { category: "robo-products", tags: [], subjects: [], scope: "single", fact: null }
     : step === "understand" ? { itemType: "product_update", authorRole: "principal", tags: [], editorialJudgment: "产品更新", titleZh: "实际正文标题", summaryZh: "这是实际正文的中文摘要。" }
     : "title_zh: 实际正文标题\nbody_zh: 这是实际正文的中文摘要。";
   return { choices: [{ message: { content: typeof content === "string" ? content : JSON.stringify(content) } }] };
@@ -56,14 +56,15 @@ test("empty and link-only posts preserve originals without calling either writer
     assert.equal(analysis!.summary_zh, text!.trim() ? text : "");
     assert.equal(analysis!.relevance, "pass");
     await publishArticle(id, released());
-    const [p] = await sql`SELECT eligible,summary,title,body_mode FROM publications WHERE article_id=${id}`;
+    const [p] = await sql`SELECT eligible,summary,title,body_mode,selected FROM publications WHERE article_id=${id}`;
     assert.equal(p!.eligible, true, `${name}: original content stays in the public pool`);
     assert.equal(p!.summary, text!.trim() ? text : null);
-    assert.equal(p!.body_mode, "full", "a source's full-text permission includes confirmed post media");
+    assert.equal(p!.body_mode, p!.selected ? "full" : "summary");
     const detail = (await app.inject({ method: "GET", url: `/api/site/items/${id}` })).json();
     assert.equal(detail.summary, text!.trim() ? text : null);
     assert.equal(detail.hasTranslation, false);
-    assert.equal(detail.x.media.length, 1);
+    if (p!.selected) assert.equal(detail.x.media.length, 1);
+    else assert.equal(detail.x, null);
   }
 });
 

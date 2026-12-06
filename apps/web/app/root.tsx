@@ -3,7 +3,7 @@ import {
   type ShouldRevalidateFunction,
 } from "react-router";
 import type { SiteMeta } from "@aihot/contracts/site";
-import { SITE } from "@aihot/site";
+import { SITE, SITE_VERIFICATION } from "@aihot/site";
 import { RingMark } from "@aihot/site/brand/Logo.tsx";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Route } from "./+types/root";
@@ -20,36 +20,47 @@ import { apiGet } from "./lib/api.server";
 import { useHydratedFlag } from "./lib/hydration";
 import { titled } from "./lib/seo";
 import { webModules } from "./site-modules";
+import { localeFromPath, localizedPath, isAdminPath } from "./lib/locale";
+import { getLocale, i18nextMiddleware } from "./lib/i18n.server";
+import { useTranslation } from "react-i18next";
+
+export const middleware = [i18nextMiddleware];
 
 export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.ico", sizes: "any" },
   { rel: "icon", type: "image/png", href: "/icon.png" },
   { rel: "apple-touch-icon", href: "/apple-icon.png" },
   { rel: "manifest", href: "/manifest.webmanifest" },
-  { rel: "alternate", type: "application/rss+xml", title: `${SITE.name} — 精选`, href: "/feed.xml" },
 ];
 
 /** The release rendering this document: once a newer one is deployed, a render error reloads the page (entry.client). */
-export async function loader({ request }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const locale = getLocale(context);
+  if (locale === "en" && process.env.ENGLISH_PUBLIC_ENABLED !== "true") {
+    throw new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+  }
   const release = process.env.AIHOT_RELEASE ?? null;
   try {
     const meta = await apiGet<SiteMeta>("/api/site/meta", {
       headers: Object.assign({}, ...webModules().map((m) => m.root?.documentHeaders?.(request) ?? {})),
       signal: request.signal,
     });
-    return { ...meta, release };
+    return { ...meta, release, locale, englishPublic: process.env.ENGLISH_PUBLIC_ENABLED === "true" };
   } catch {
-    return { changelogVersion: null, release };
+    return { changelogVersion: null, release, locale, englishPublic: process.env.ENGLISH_PUBLIC_ENABLED === "true" };
   }
 }
 
-export const shouldRevalidate: ShouldRevalidateFunction = () => false;
+export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl }) =>
+  localeFromPath(currentUrl.pathname) !== localeFromPath(nextUrl.pathname);
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const site = useRouteLoaderData<typeof loader>("root");
+  const { pathname } = useLocation();
   const [documentRelease] = useState(site?.release ?? null);
+  const english = (site?.locale ?? localeFromPath(pathname)) === "en";
   return (
-    <html lang={SITE.locale} suppressHydrationWarning>
+    <html lang={site?.locale ?? localeFromPath(pathname)} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         {documentRelease && <meta name="aihot-release" content={documentRelease} />}
@@ -58,7 +69,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#13191c" />
         <meta name="apple-mobile-web-app-title" content={SITE.name} />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <link rel="alternate" type="application/rss+xml" title={`${SITE.name} — ${english ? "Featured" : "精选"}`} href={english ? "/en/feed.xml" : "/feed.xml"} />
         {webModules().map((m) => m.root?.bootScript && <script key={m.name} dangerouslySetInnerHTML={{ __html: m.root.bootScript }} />)}
+        {SITE_VERIFICATION.map(tag => <meta key={tag.name} name={tag.name} content={tag.content} />)}
         <Meta />
         <Links />
       </head>
@@ -72,14 +85,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 /** Only a page nobody matched falls back to this; every page names itself. */
-export function meta({ error }: Route.MetaArgs) {
+export function meta({ error, location }: Route.MetaArgs) {
   if (!error) return [];
   const notFound = isRouteErrorResponse(error) && error.status === 404;
-  return [{ title: titled(notFound ? "页面不存在" : "暂时无法加载") }, { name: "robots", content: "noindex" }];
+  const english = localeFromPath(location.pathname) === "en";
+  return [{ title: titled(english ? (notFound ? "Page not found" : "Page unavailable") : (notFound ? "页面不存在" : "暂时无法加载")) }, { name: "robots", content: "noindex" }];
 }
 
 /** Sidebar, main column and phone tab bar around a page (or an error). */
 function SiteShell({ changelogVersion, children }: { changelogVersion: string | null; children: ReactNode }) {
+  const { t } = useTranslation();
   const navigation = useNavigation();
   // The phone search and pull-to-refresh are client-side, mounted once the page is interactive.
   const [interactive, setInteractive] = useState(false);
@@ -88,7 +103,7 @@ function SiteShell({ changelogVersion, children }: { changelogVersion: string | 
     <div className="flex min-h-dvh">
       <NavigationProgress active={navigation.state === "loading"} />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-control focus:bg-surface focus:px-3 focus:py-2">
-        跳到正文
+        {t("skipToContent")}
       </a>
       <Sidebar changelogVersion={changelogVersion} />
       {/* Phone shell (≤ 960px): each page's top bar (PhoneBar), one centred column, the tab bar below.
@@ -109,6 +124,8 @@ function SiteShell({ changelogVersion, children }: { changelogVersion: string | 
 
 export default function App() {
   const meta = useLoaderData<typeof loader>();
+  const { i18n } = useTranslation();
+  useEffect(() => { if (i18n.language !== meta.locale) void i18n.changeLanguage(meta.locale); }, [i18n, meta.locale]);
   useHydratedFlag();
   useThemeSync();
   const { pathname, search } = useLocation();
@@ -121,7 +138,7 @@ export default function App() {
     return () => document.removeEventListener("touchstart", noop);
   }, []);
   // The admin has its own chrome.
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) return <Outlet />;
+  if (isAdminPath(pathname)) return <Outlet />;
   return (
     <>
       <SiteShell changelogVersion={meta.changelogVersion}>
@@ -133,10 +150,12 @@ export default function App() {
 }
 
 export function ErrorBoundary() {
+  const { t } = useTranslation();
   useThemeSync();
   const error = useRouteError();
   const site = useRouteLoaderData<typeof loader>("root");
   const { pathname, search, hash } = useLocation();
+  const locale = localeFromPath(pathname);
   const status = isRouteErrorResponse(error) ? error.status : 500;
   const notFound = status === 404;
   const body = (
@@ -144,25 +163,25 @@ export function ErrorBoundary() {
       <div className="max-w-sm text-center">
         <RingMark className="mx-auto mb-5 size-10 text-accent" />
         <div className="mono text-[12px] text-ink-4">{status}</div>
-        <h1 className="mt-1.5 text-[20px] font-bold text-ink">{notFound ? "这里没有内容" : "暂时无法加载"}</h1>
+        <h1 className="mt-1.5 text-[20px] font-bold text-ink">{notFound ? t("notFound") : t("unavailable")}</h1>
         <p className="mt-2 text-[13.5px] leading-relaxed text-ink-3">
-          {notFound ? "你访问的页面不存在，或内容已不再公开。" : "页面暂时无法显示，请重新加载后再试。"}
+          {notFound ? t("notFoundDetail") : t("unavailableDetail")}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2.5">
           {!notFound && <Link reloadDocument to={pathname + search + hash} className={buttonClass("primary")}>
-            重新加载
+            {t("reload")}
           </Link>}
-          <Link reloadDocument to="/" className={buttonClass(notFound ? "primary" : "secondary")}>
-            回到精选
+          <Link reloadDocument to={localizedPath("/", locale)} className={buttonClass(notFound ? "primary" : "secondary")}>
+            {t("featured")}
           </Link>
-          <Link reloadDocument to="/all" className={buttonClass("secondary")}>
-            浏览全部动态
+          <Link reloadDocument to={localizedPath("/all", locale)} className={buttonClass("secondary")}>
+            {t("all")}
           </Link>
         </div>
       </div>
     </div>
   );
   // Admin errors stay inside the admin's own chrome.
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) return body;
+  if (isAdminPath(pathname)) return body;
   return <SiteShell changelogVersion={site?.changelogVersion ?? null}>{body}</SiteShell>;
 }

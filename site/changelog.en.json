@@ -1,0 +1,61 @@
+{
+  "latestVersion": "2026-11-22T19:57",
+  "releases": [
+    {
+      "date": "2026-11-22",
+      "time": "19:57",
+      "kind": "更新",
+      "title": "Full-text translations for selected articles and easier topic browsing",
+      "body": [
+        "Read selected articles in full. When the full text is available, switch between the original and its translation on the article page. The title, summary, and navigation stay in the current edition’s language. The source link now sits below the summary.",
+        "More timely English updates. New and revised article summaries, eligible full texts, and updated event overviews are automatically queued for translation. Trending events are prioritized, and older translations continue to be filled in.",
+        "Switch between topic categories. Companies and Products, Technology Areas, and Content Types each have their own page. Switch categories at the top of the page or return to the category from a topic detail page. Robot Models and Learning, Motion Control, and Data and Simulation now show developments from the past seven days and an event recap for the past 30 days.",
+        "Browse past events. A paginated event archive is available from the trending list and topic directory. Both editions share the same trending rankings. Daily and weekly editions now include a copyable summary for sharing."
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "time": "23:04",
+      "kind": "更新",
+      "title": "English edition launches with bilingual access and updated policies",
+      "body": [
+        "English pages and language switching support articles, events, and daily, weekly and monthly editions.",
+        "English access covers search, RSS, public APIs, MCP and Markdown, with matching links and search-engine metadata.",
+        "English coverage continues to expand as historical and revised content is processed. Entries appear in English when their current translations are ready.",
+        "Updated Chinese and English terms and privacy notices explain permitted uses, operator contact details, analytics and feedback handling."
+      ]
+    },
+    {
+      "date": "2026-10-17",
+      "time": "12:49",
+      "kind": "更新",
+      "title": "Expanded robotics sources and improved selection and site experience",
+      "body": [
+        "Expanded sources across robotics company sites, news outlets, WeChat public accounts, X, and video, and added support for more company news pages. After review and deduplication, the repository retains 500 enabled source definitions and removes 490 disabled placeholders. Configuration counts do not represent the number synced to the live site.",
+        "Where possible, WeChat sources now use official website channels first. Fixed account matching, collection connections, and article extraction for some sources. Enabled 85 reviewed X sources and added 26 YouTube sources to the editorial workflow.",
+        "Refined the robotics relevance filter to cover technology, applications, and key components, while reducing unrelated general AI and autonomous driving items.",
+        "Improved the selection calibration console: it opens the stage's main prompt by default, lets editors switch between the main and referenced files, and moves desktop and mobile admin navigation.",
+        "Configured HTTPS for robohot.news, corrected unreliable sitemap modification times, connected analytics for the production domain, and added the Sun Engineering Lab WeChat account and QR code to the About page."
+      ]
+    },
+    {
+      "date": "2026-10-12",
+      "time": "17:45",
+      "kind": "更新",
+      "title": "Updated robotics configuration and operations tools",
+      "body": [
+        "Unified ten technology tracks and content categories, and expanded company topics and the funding and valuation ranking.",
+        "Connected 27 robotics sources and fixed WeChat article extraction. Added selection calibration tools and a deployment reset script."
+      ]
+    },
+    {
+      "date": "2026-10-01",
+      "time": "08:00",
+      "kind": "公告",
+      "title": "Site launch",
+      "body": [
+        "Built this site on an open source framework to monitor sources, select useful updates, group reports about the same event, and publish a daily edition."
+      ]
+    }
+  ]
+}

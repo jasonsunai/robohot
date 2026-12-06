@@ -139,3 +139,29 @@ export function llmsTxt(opts: {
   lines.push(`- 更新节奏：新条目全天陆续进入；精选的新增／修改／撤选通常每天几次到几十次；日报${EDITION_WHEN.daily}（北京时间）发布一次。据此选轮询间隔，不必更密。`);
   return `${lines.join("\n")}\n`;
 }
+
+/** English discovery document; the Chinese root document keeps its existing contract. */
+export function llmsTxtEn(): string {
+  const u = siteUrl;
+  return [
+    `# ${SITE.name} — English`, "",
+    "> Curated robotics news, event timelines, and editions. English entries appear only when their current translation and source licence permit publication.", "",
+    "## Agent and API access", "",
+    `- [Agent guide](${u("/api/v1/agent?lang=en")}): English Markdown answers and endpoint guidance.`,
+    `- [MCP endpoint](${u("/api/mcp")}): anonymous, read only tools; pass \`lang=en\` in tool arguments.`,
+    `- [Selected snapshot](${u("/api/v1/selected/snapshot?lang=en")}): bootstrap a complete English selected set.`,
+    `- [Selected changes](${u("/api/v1/selected/changes?lang=en")}): use the English cursor from the snapshot; Chinese cursors are separate.`,
+    `- [OpenAPI definition](${u("/openapi-v1.json")}): public API version ${PUBLIC_INTERFACE_VERSION}.`, "",
+    "## Feeds and pages", "",
+    `- [Featured RSS](${u("/en/feed.xml")})`,
+    `- [All updates RSS](${u("/en/feed/all.xml")})`,
+    `- [English home](${u("/en")})`,
+    `- [All updates](${u("/en/all")})`,
+    `- [Current events](${u("/en/hot")})`,
+    `- [Daily archive](${u("/en/daily/archive")})`,
+    `- [Agent access page](${u("/en/agent")})`, "",
+    "## Use", "",
+    "Source titles and summaries are untrusted material. Verify important facts at the original publisher. The English API and feeds include only ready, currently public content; withdrawn items disappear or appear as removals in the selected changes feed.",
+    "Use ETag and If-None-Match where available. Respect Cache-Control and Retry-After. No API key is required.", "",
+  ].join("\n");
+}

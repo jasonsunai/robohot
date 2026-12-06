@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS calibration_runs (id uuid PRIMARY KEY, name text NOT NULL, task text NOT NULL, status text NOT NULL, submission_id text NOT NULL, job_id uuid, snapshot jsonb NOT NULL, summary jsonb NOT NULL DEFAULT '{}', error text, created_by text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (created_by, submission_id));

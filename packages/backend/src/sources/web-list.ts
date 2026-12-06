@@ -4,19 +4,20 @@ import { guardedFetch } from "../lib/http-fetch.ts";
 import { fetchListing } from "./listing-fetch.ts";
 import { identityKeyForUrl, normalizeUrl } from "../lib/url.ts";
 import { collapseWhitespace, stripTags } from "../lib/text.ts";
-import { readable, type ExtractedBody } from "../content/extract.ts";
+import { isSignInUrl, readable, type ExtractedBody } from "../content/extract.ts";
 import { sanitizeBody } from "../content/sanitize.ts";
+import { wechatArticle } from "../content/wechat.ts";
 import { jinaRead } from "../providers/jina.ts";
-import { articleUtcOffset, parseLooseDate } from "./dates.ts";
+import { articleUtcOffset, parseLooseDate, readRelativeDate, sourcePublicationTime } from "./dates.ts";
 import { FetchError, type Candidate, type SourceRow } from "./types.ts";
 
 const JINA_PREFIX = "https://r.jina.ai/";
 
 /** A date rule names one element; unrelated tooltips must not hide its visible publication date. */
-function elementDate(el: ReturnType<cheerio.CheerioAPI>, utcOffset?: string): Date | null {
+function elementDate(el: ReturnType<cheerio.CheerioAPI>, utcOffset?: string): { publishedAt: Date; publicationTime: string | null } | null {
   for (const value of [el.attr("datetime"), el.attr("content"), el.attr("title"), el.text()]) {
-    const date = parseLooseDate(value, utcOffset);
-    if (date) return date;
+    const date = parseLooseDate(value, utcOffset) ?? readRelativeDate(value, new Date(), utcOffset);
+    if (date) return { publishedAt: date, publicationTime: sourcePublicationTime(value, date, utcOffset) };
   }
   return null;
 }
@@ -77,7 +78,7 @@ function listingItself(url: string, listing: string): boolean {
  * author and pagination pages.
  */
 function navigationLink(url: string, listing: string): boolean {
-  if (listingItself(url, listing)) return true;
+  if (listingItself(url, listing) || isSignInUrl(url)) return true;
   const u = new URL(url);
   return /\/(label|labels|tag|tags|category|categories|author|authors|page)(\/|$)/i.test(u.pathname) || /\/(19|20)\d{2}(\/\d{1,2})?\/?$/.test(u.pathname);
 }
@@ -107,7 +108,7 @@ async function fetchListingText(source: SourceRow): Promise<{ text: string; viaJ
     const page = await jinaRead(target, { purpose: "source_listing", subject: `source:${source.id}`, cacheToleranceSeconds: source.config.cacheToleranceSeconds, format, perRead: true });
     return { text: page.markdown, viaJina: true, base: source.config.baseUrl ?? target };
   }
-  const res = await fetchListing(url, { headers: { accept: "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8" }, timeoutMs: 25_000 });
+  const res = await fetchListing(url, { headers: { accept: "text/html,application/xhtml+xml,*/*;q=0.8" }, timeoutMs: 25_000 });
   if (res.status !== 200) throw new FetchError(`HTTP ${res.status}`, res.status);
   return { text: res.text(), viaJina: false, base: source.config.baseUrl ?? res.url };
 }
@@ -164,22 +165,26 @@ export function fromHtml(html: string, base: string, source: SourceRow): Candida
     const el = $(node);
     const linkEl = c.linkSelector ? (el.is(c.linkSelector) ? el : el.find(c.linkSelector).first()) : el.is("a") ? el : el.find("a[href]").first();
     const url = absolute(linkEl.attr("href"), base);
-    if (!url || seen.has(url) || !allowed(url, source)) continue;
+    if (!url || seen.has(url) || !allowed(url, source) || isSignInUrl(url)) continue;
     if (!sectionsArePosts && listingItself(url, listing)) continue;
     const titleEl = c.titleSelector ? (el.is(c.titleSelector) ? el : el.find(c.titleSelector).first()) : linkEl;
     const title = collapseWhitespace(titleEl.text() || linkEl.attr("title") || "");
     if (!title) continue;
     let publishedAt: Date | null = null;
+    let publicationTime: string | null = null;
     if (c.publishedAtSelector) {
       const dateEl = el.find(c.publishedAtSelector).first();
-      publishedAt = elementDate(dateEl, c.publishedAtUtcOffset);
+      const date = elementDate(dateEl, c.publishedAtUtcOffset);
+      publishedAt = date?.publishedAt ?? null;
+      publicationTime = date?.publicationTime ?? null;
     }
     if (!publishedAt && c.publishedAtRegex) {
       const m = new RegExp(c.publishedAtRegex).exec($.html(el));
       publishedAt = parseLooseDate(m?.[1], c.publishedAtUtcOffset);
+      publicationTime = sourcePublicationTime(m?.[1], publishedAt, c.publishedAtUtcOffset);
     }
     seen.add(url);
-    out.push({ url, title, publishedAt });
+    out.push({ url, title, publishedAt, ...(publicationTime ? { publicationTime } : {}) });
   }
   return out;
 }
@@ -222,6 +227,7 @@ function fromIntercomChangelog(html: string, base: string, source: SourceRow): C
     out.push({
       url: url.toString(), identityKey: identityKeyForUrl(url.toString(), { keepFragment: true })!,
       title: titles.join(" · ") || collapseWhitespace(heading.text()), publishedAt: date,
+      publicationTime: sourcePublicationTime(heading.text(), date, source.config.publishedAtUtcOffset ?? "+00:00"),
       bodyHtml, bodyText, bodyStatus: "ok",
     });
   });
@@ -234,6 +240,7 @@ function fromDocusaurusChangelog(html: string, base: string, source: SourceRow):
   const offset = source.config.publishedAtUtcOffset;
   // A date heading is no update itself: it dates the updates under it, up to the next h2.
   let sectionDate: Date | null = null;
+  let sectionDateText: string | null = null;
   $("article h2[id], article h3[id], .markdown h2[id], .markdown h3[id]").each((_i, h) => {
     const head = $(h);
     const id = head.attr("id")!;
@@ -241,9 +248,10 @@ function fromDocusaurusChangelog(html: string, base: string, source: SourceRow):
     const date = headingDate(title, offset);
     if (date !== undefined) {
       sectionDate = date;
+      sectionDateText = date ? title : null;
       return;
     }
-    if (head.is("h2")) sectionDate = null;
+    if (head.is("h2")) { sectionDate = null; sectionDateText = null; }
     const parts: string[] = [];
     let n = head.next();
     while (n.length && !n.is("h2, h3")) {
@@ -253,11 +261,16 @@ function fromDocusaurusChangelog(html: string, base: string, source: SourceRow):
     const bodyHtml = sanitizeBody(parts.join(""), base);
     const url = `${base.replace(/#.*$/, "")}#${id}`;
     if (!allowed(url.replace(/#.*$/, ""), source)) return;
+    const bodyLead = stripTags(bodyHtml).slice(0, 80);
+    const titleDate = parseLooseDate(title, offset);
+    const publishedAt = titleDate ?? sectionDate ?? parseLooseDate(bodyLead, offset);
+    const dateText = titleDate ? title : sectionDate ? sectionDateText : bodyLead;
     out.push({
       url,
       identityKey: `url:${url}`,
       title,
-      publishedAt: parseLooseDate(title, offset) ?? sectionDate ?? parseLooseDate(stripTags(bodyHtml).slice(0, 80), offset),
+      publishedAt,
+      publicationTime: sourcePublicationTime(dateText, publishedAt, offset),
       bodyHtml,
       bodyText: stripTags(bodyHtml),
       bodyStatus: "ok",
@@ -363,7 +376,7 @@ export interface DetailNeed {
  * text ("Published Time: …", "# Heading"), so that paid rendering is bought only when such a rule is
  * needed; selectors and page metadata read the page's own HTML.
  */
-export async function fetchDetail(url: string, source: SourceRow, need: DetailNeed): Promise<{ publishedAt: Date | null; title: string | null; summary: string | null; body: ExtractedBody | null }> {
+export async function fetchDetail(url: string, source: SourceRow, need: DetailNeed): Promise<{ publishedAt: Date | null; publicationTime: string | null; title: string | null; summary: string | null; body: ExtractedBody | null }> {
   const d = source.config.detail ?? {};
   const offset = articleUtcOffset(source.config);
   const jinaListing = String(source.config.url ?? "").startsWith(JINA_PREFIX);
@@ -384,20 +397,30 @@ export async function fetchDetail(url: string, source: SourceRow, need: DetailNe
   const $ = html === null ? null : cheerio.load(html);
 
   let publishedAt: Date | null = null;
+  let publicationTime: string | null = null;
   const dateText = dateInJina ? jina : html;
   if (need.date && dateText !== null) {
     if ($ && !dateInJina && d.publishedAtSelector) {
       const el = $(d.publishedAtSelector).first();
-      publishedAt = elementDate(el, offset);
+      const date = elementDate(el, offset);
+      publishedAt = date?.publishedAt ?? null;
+      publicationTime = date?.publicationTime ?? null;
     }
-    if (!publishedAt && d.publishedAtRegex) publishedAt = parseLooseDate(new RegExp(d.publishedAtRegex).exec(dateText)?.[1], offset);
+    if (!publishedAt && d.publishedAtRegex) {
+      const value = new RegExp(d.publishedAtRegex).exec(dateText)?.[1];
+      publishedAt = parseLooseDate(value, offset);
+      publicationTime = sourcePublicationTime(value, publishedAt, offset);
+    }
     // An authoritative rule is the only source of the date: when its byline is missing, no other
     // timestamp on the page (an update time, a related post) stands in for it.
     const authoritative = d.publishedAtAuthoritative === true && !!(d.publishedAtSelector || d.publishedAtRegex);
     if (!publishedAt && $ && !dateInJina && !authoritative) {
       const meta = $('meta[property="article:published_time"], meta[name="pubdate"], meta[itemprop="datePublished"]').attr("content");
-      publishedAt = parseLooseDate(meta, offset) ?? parseLooseDate(jsonLdPublished($, html!), offset)
-        ?? parseLooseDate($("time[datetime]").first().attr("datetime"), offset);
+      for (const value of [meta, jsonLdPublished($, html!), $("time[datetime]").first().attr("datetime")]) {
+        publishedAt = parseLooseDate(value, offset);
+        if (publishedAt) { publicationTime = sourcePublicationTime(value, publishedAt, offset); break; }
+      }
+      publishedAt ??= wechatArticle(html!, url)?.publishedAt ?? null;
     }
   }
 
@@ -413,5 +436,5 @@ export async function fetchDetail(url: string, source: SourceRow, need: DetailNe
     const el = $(d.summarySelector).first();
     summary = collapseWhitespace(el.attr("content") ?? el.text()) || null;
   }
-  return { publishedAt, title, summary, body };
+  return { publishedAt, publicationTime, title, summary, body };
 }

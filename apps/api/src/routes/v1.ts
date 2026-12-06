@@ -6,6 +6,7 @@ import { config } from "@aihot/backend/config";
 import { InvalidCursorError } from "@aihot/backend/lib/cursor";
 import { SearchBusyError } from "@aihot/backend/publication/pool";
 import { selectedChanges, selectedSnapshot, SnapshotRequiredError, v1Items } from "@aihot/backend/publication/v1";
+import { selectedChangesEn, selectedSnapshotEn } from "@aihot/backend/publication/v1-en";
 import { resolveStory, v1HotTopics, v1Story } from "@aihot/backend/publication/stories";
 import { isPeriodKey, v1Dailies, v1Daily, v1Period, v1Periods } from "@aihot/backend/publication/reports";
 import { isValidDate } from "@aihot/contracts/time";
@@ -29,8 +30,8 @@ export const V1_OPERATIONS = {
   monthlies: op(["limit"], "public, max-age=300, s-maxage=300, must-revalidate"),
   latestMonthly: op([], "public, max-age=300, s-maxage=300, must-revalidate"),
   monthlyByMonth: op([], "public, max-age=300, s-maxage=300, must-revalidate"),
-  selectedSnapshot: op(["fields", "limit", "page"], "public, max-age=300, s-maxage=300, must-revalidate"),
-  selectedChanges: op(["cursor", "limit"], "public, max-age=60, s-maxage=60, must-revalidate"),
+  selectedSnapshot: op(["fields", "limit", "page", "lang"], "public, max-age=300, s-maxage=300, must-revalidate"),
+  selectedChanges: op(["cursor", "limit", "lang"], "public, max-age=60, s-maxage=60, must-revalidate"),
 };
 
 export function intParam(value: string | undefined, name: string, min: number, max: number, fallback: number): number {
@@ -84,6 +85,12 @@ export function publicHandler(fn: Handler): Handler {
 }
 
 export function registerV1(app: FastifyInstance) {
+  const englishOpen = (req: FastifyRequest, reply: FastifyReply) => {
+    if (process.env.ENGLISH_PUBLIC_ENABLED === "true") return false;
+    reply.header("X-Robots-Tag", "noindex");
+    sendProblem(req, reply, { status: 404, code: "not_found", detail: "No public English API is available.", cacheControl: "no-store" });
+    return true;
+  };
   app.get("/api/v1/items", publicHandler(async (req, reply) => {
     const q = strictQuery(req, V1_OPERATIONS.items.queryKeys);
     const mode = enumParam(q.mode, "mode", ["selected", "all"] as const, "selected");
@@ -171,20 +178,28 @@ export function registerV1(app: FastifyInstance) {
 
   app.get("/api/v1/selected/snapshot", publicHandler(async (req, reply) => {
     const q = strictQuery(req, V1_OPERATIONS.selectedSnapshot.queryKeys);
+    const lang = enumParam(q.lang, "lang", ["zh-CN", "en"] as const, "zh-CN");
+    if (lang === "en" && englishOpen(req, reply)) return reply;
     const fields = q.fields === undefined ? undefined : enumParam(q.fields, "fields", ["default", "minimal"] as const, "default");
     const limit = intParam(q.limit, "limit", 1, 1000, 500);
-    const body = await selectedSnapshot({ fields, limit, page: q.page ?? null });
+    const body = lang === "en"
+      ? await selectedSnapshotEn({ fields, limit, page: q.page ?? null })
+      : await selectedSnapshot({ fields, limit, page: q.page ?? null });
     // asOf (and the next-page token that carries it) differ per request; the page content does not.
     const etagOf = { fields: body.fields, cursor: body.cursor, count: body.count, hasMore: body.hasMore, items: body.items };
-    return sendV1(req, reply, body, { etagPrefix: "v1-snapshot", cacheControl: V1_OPERATIONS.selectedSnapshot.cacheControl, etagOf });
+    return sendV1(req, reply, body, { etagPrefix: lang === "en" ? "v1-en-snapshot" : "v1-snapshot",
+      cacheControl: lang === "en" ? "no-store" : V1_OPERATIONS.selectedSnapshot.cacheControl, etagOf });
   }));
 
   app.get("/api/v1/selected/changes", publicHandler(async (req, reply) => {
     const q = strictQuery(req, V1_OPERATIONS.selectedChanges.queryKeys);
+    const lang = enumParam(q.lang, "lang", ["zh-CN", "en"] as const, "zh-CN");
+    if (lang === "en" && englishOpen(req, reply)) return reply;
     const limit = intParam(q.limit, "limit", 1, 100, 100);
     if (!q.cursor) throw new SnapshotRequiredError("missing cursor");
-    const body = await selectedChanges({ cursor: q.cursor, limit });
-    return sendV1(req, reply, body, { etagPrefix: "v1-changes", cacheControl: V1_OPERATIONS.selectedChanges.cacheControl });
+    const body = lang === "en" ? await selectedChangesEn({ cursor: q.cursor, limit }) : await selectedChanges({ cursor: q.cursor, limit });
+    return sendV1(req, reply, body, { etagPrefix: lang === "en" ? "v1-en-changes" : "v1-changes",
+      cacheControl: lang === "en" ? "no-store" : V1_OPERATIONS.selectedChanges.cacheControl });
   }));
 }
 

@@ -1,3 +1,4 @@
+import { englishFeedItems } from "./feed-localizations.ts";
 // Topics: stable slugs in three groups (companies, directions, content forms), defined by the industry
 // pack (industry/topics.json) and read from there when the process starts. Which reports a topic takes
 // is one SQL predicate, `membership`: a direction or a form takes its tags; a company takes the reports
@@ -11,12 +12,13 @@ import type {
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT } from "../config.ts";
-import { sql } from "../db.ts";
+import { sql, type Db } from "../db.ts";
 import { ENTITIES } from "../editorial/vocabulary.ts";
 import { cached, type Cached } from "../lib/cache.ts";
 import { serverModules } from "../modules.ts";
 import { ITEM_COLUMNS, ITEM_FROM, toFeedItemSummary, type ItemRow } from "./items.ts";
 import { evidenceCondition, listedCondition, ownFactEvidenceCondition, seatedCondition, selectedCondition, storyReportCondition } from "./scope.ts";
+import { englishItemStates } from "./localizations.ts";
 
 export interface Topic {
   slug: string;
@@ -51,6 +53,10 @@ function titlePattern(name: string, entityId: string): string {
 }
 
 const file = JSON.parse(readFileSync(path.join(REPO_ROOT, "industry/topics.json"), "utf8")) as TopicFile;
+const englishFile = JSON.parse(readFileSync(path.join(REPO_ROOT, "industry/topics.en.json"), "utf8")) as {
+  groups: TopicGroup[];
+  topics: Record<string, { name: string; definition: string }>;
+};
 
 export const TOPIC_GROUPS: TopicGroup[] = file.groups;
 
@@ -65,6 +71,18 @@ export const TOPICS: Topic[] = file.topics.map((t) => ({
   aliases: t.entityId ? [t.slug, t.name, ...nameParts(t.name), ...(t.aliases ?? [])] : [],
 }));
 
+export function englishTopic(t: Topic): Pick<Topic, "name" | "definition"> {
+  const translated = englishFile.topics[t.slug];
+  if (translated) return translated;
+  if (t.group !== "company" || !/^.+的机器人产品、模型、研究、融资、应用与合作动态。$/.test(t.definition)) {
+    throw new Error(`Missing English topic copy: ${t.slug}`);
+  }
+  const name = t.name.split("/")[0]!.trim();
+  return { name, definition: `Updates on ${name}'s robotics products, models, research, funding, applications, and partnerships.` };
+}
+
+export const ENGLISH_TOPIC_GROUPS = englishFile.groups;
+
 const BY_SLUG = new Map(TOPICS.map((t, position) => [t.slug, { topic: t, position }]));
 
 export function findTopic(slug: string): Topic | null {
@@ -73,13 +91,14 @@ export function findTopic(slug: string): Topic | null {
 
 const position = (slug: string) => BY_SLUG.get(slug)?.position ?? Number.MAX_SAFE_INTEGER;
 
-export function topicLinks(slugs: string[]): TopicLink[] {
-  return slugs.map((s) => findTopic(s)).filter((t): t is Topic => !!t).map((t) => ({ slug: t.slug, name: t.name }));
+export function topicLinks(slugs: string[], lang: "zh-CN" | "en" = "zh-CN"): TopicLink[] {
+  return slugs.map((s) => findTopic(s)).filter((t): t is Topic => !!t)
+    .map((t) => ({ slug: t.slug, name: lang === "en" ? englishTopic(t).name : t.name }));
 }
 
 /** Stable browse links in the same order as the topic directory, without its counts or modules. */
-export function topicBrowseLinks() {
-  return TOPICS.map(({ slug, name, group }) => ({ slug, name, group }));
+export function topicBrowseLinks(lang: "zh-CN" | "en" = "zh-CN") {
+  return TOPICS.map((t) => ({ slug: t.slug, name: lang === "en" ? englishTopic(t).name : t.name, group: t.group }));
 }
 
 /** One membership rule for topic discovery and a single topic's page and count. */
@@ -117,6 +136,9 @@ export interface TopicMember {
   /** When the selected report became visible. */
   released: Date;
   title: string;
+  summary?: string | null;
+  sourceName?: string;
+  sourceUrl?: string;
   /** The topics it belongs to, in topic order. */
   topics: string[];
   originalTitle: string | null;
@@ -140,6 +162,9 @@ export interface TopicMember {
 }
 
 interface SeatRow {
+  summary: string | null;
+  source_name: string;
+  source_url: string;
   id: string;
   at: Date;
   released: Date;
@@ -172,7 +197,7 @@ interface TopicIndex {
 async function readSeats(now: Date, ids?: string[], topics: Topic[] = TOPICS): Promise<TopicMember[]> {
   const rows = await sql<SeatRow[]>`
     WITH seats AS (
-      SELECT p.article_id AS id, p.timeline_at AS at, p.visible_after AS released, p.title, p.score, (s.tier = 'T1') AS first_party,
+      SELECT p.article_id AS id, p.timeline_at AS at, p.visible_after AS released, p.title, p.summary, s.name AS source_name, p.url AS source_url, p.score, (s.tier = 'T1') AS first_party,
         p.category, p.original_title, p.published_at, p.tags, p.fact_id,
         f.subject AS fact_subject, f.action AS fact_action, f.occurred_at AS fact_occurred_at, a.output->>'scope' AS scope,
         st.public_id::text AS story, ${topicMembership(topics)} AS topics
@@ -192,6 +217,7 @@ async function readSeats(now: Date, ids?: string[], topics: Topic[] = TOPICS): P
     ORDER BY seats.at DESC, seats.id DESC`;
   return rows.map((r) => ({
     id: r.id, at: r.at, released: r.released, title: r.title, topics: r.topics,
+    summary: r.summary, sourceName: r.source_name, sourceUrl: r.source_url,
     score: r.score, firstParty: r.first_party, category: r.category, factId: r.fact_id, story: r.story,
     originalTitle: r.original_title, publishedAt: r.published_at, factPublishedAt: r.fact_published_at, tags: r.tags,
     factSubject: r.fact_subject, factAction: r.fact_action, factOccurredAt: r.fact_occurred_at, scope: r.scope,
@@ -238,6 +264,33 @@ const isIndexable = (total: number, recent: number) => total >= 50 || (total >= 
 /** Reports to look at for a topic's newest one, in case the newest was withdrawn since the index was read. */
 const LATEST_CANDIDATES = 3;
 
+/** Find each topic's first still-public English edition, even when newer Chinese seats await translation. */
+async function englishLatest(index: TopicIndex, topics: Topic[], at: Date): Promise<Map<string, { title: string; at: string }>> {
+  const latest = new Map<string, { title: string; at: string }>();
+  const offsets = new Map(topics.map((topic) => [topic.slug, 0]));
+  let pending = topics.filter((topic) => index.bySlug.get(topic.slug)!.length > 0);
+  while (pending.length > 0) {
+    const candidates = new Map(pending.map((topic) => {
+      const seats = index.bySlug.get(topic.slug)!;
+      const offset = offsets.get(topic.slug)!;
+      offsets.set(topic.slug, offset + 20);
+      return [topic.slug, seats.slice(offset, offset + 20)] as const;
+    }));
+    const ids = [...new Set([...candidates.values()].flatMap((seats) => seats.map((seat) => seat.id)))];
+    const [live, english] = await Promise.all([currentSeats(ids, at, topics), englishItemStates(ids, at)]);
+    for (const topic of pending) {
+      const seat = candidates.get(topic.slug)!.find((seat) => live.get(seat.id)?.topics.includes(topic.slug)
+        && english.get(seat.id)?.status === "ready");
+      if (seat) {
+        const state = english.get(seat.id);
+        if (state?.status === "ready") latest.set(topic.slug, { title: state.copy.title, at: seat.at.toISOString() });
+      }
+    }
+    pending = pending.filter((topic) => !latest.has(topic.slug) && offsets.get(topic.slug)! < index.bySlug.get(topic.slug)!.length);
+  }
+  return latest;
+}
+
 /**
  * Recheck only the reports a page may name: withdrawals and corrections, including the title and
  * membership, take effect even while counts are cached.
@@ -263,10 +316,22 @@ function summarize(t: Topic, seats: TopicMember[], now: Date, brands: Map<string
   };
 }
 
-export async function listTopicSummaries(): Promise<TopicsResponse> {
+export async function listTopicSummaries(lang: "zh-CN" | "en" = "zh-CN"): Promise<TopicsResponse> {
   const [index, brands] = await Promise.all([topicIndex(), companyBrands()]);
-  const live = await currentSeats(TOPICS.flatMap((t) => index.bySlug.get(t.slug)!.slice(0, LATEST_CANDIDATES).map((s) => s.id)), new Date());
-  return { groups: TOPIC_GROUPS, topics: TOPICS.map((t) => summarize(t, index.bySlug.get(t.slug)!, index.at, brands, live)) };
+  const at = new Date();
+  const [live, latestEn] = await Promise.all([
+    lang === "en" ? Promise.resolve(new Map<string, TopicMember>())
+      : currentSeats(TOPICS.flatMap((t) => index.bySlug.get(t.slug)!.slice(0, LATEST_CANDIDATES).map((s) => s.id)), at),
+    lang === "en" ? englishLatest(index, TOPICS, at) : Promise.resolve(null),
+  ]);
+  return {
+    groups: latestEn ? ENGLISH_TOPIC_GROUPS : TOPIC_GROUPS,
+    topics: TOPICS.map((t) => {
+      const summary = summarize(t, index.bySlug.get(t.slug)!, index.at, brands, live);
+      if (!latestEn) return summary;
+      return { ...summary, ...englishTopic(t), latest: latestEn.get(t.slug) ?? null };
+    }),
+  };
 }
 
 export interface TopicCount {
@@ -291,7 +356,42 @@ export async function topicPageCounts(now?: Date): Promise<TopicCount[]> {
   });
 }
 
+/** Sitemap page counts use the English ready set, which can have fewer pages than the shared seats. */
+export async function englishTopicPageCounts(now = new Date()): Promise<TopicCount[]> {
+  const index = await topicIndex(now);
+  const ids = [...new Set(TOPICS.flatMap((topic) => index.bySlug.get(topic.slug)!.map((seat) => seat.id)))];
+  const ready = new Set<string>();
+  for (let start = 0; start < ids.length; start += 500) {
+    const states = await englishItemStates(ids.slice(start, start + 500), now);
+    for (const [id, state] of states) if (state.status === "ready") ready.add(id);
+  }
+  return TOPICS.map((topic) => {
+    const seats = index.bySlug.get(topic.slug)!;
+    const english = seats.filter((seat) => ready.has(seat.id));
+    return {
+      slug: topic.slug,
+      pages: Math.max(1, Math.ceil(english.length / TOPIC_PAGE_SIZE)),
+      // Topic introductions exist in both languages; the site's index threshold stays shared.
+      indexable: isIndexable(seats.length, recentCount(seats, index.at)),
+      changedAt: english.reduce<Date | null>((last, seat) => (!last || seat.released > last ? seat.released : last), null),
+    };
+  });
+}
+
 const poolCounts = new Map<string, Cached<number>>();
+
+/** English pages paginate the current ready seats, so pending translations cannot create empty pages. */
+async function englishReadySeats(seats: TopicMember[], topic: Topic, at: Date): Promise<TopicMember[]> {
+  const ready: TopicMember[] = [];
+  for (let start = 0; start < seats.length; start += 500) {
+    const batch = seats.slice(start, start + 500);
+    const ids = batch.map((seat) => seat.id);
+    const [live, english] = await Promise.all([currentSeats(ids, at, [topic]), englishItemStates(ids, at)]);
+    for (const seat of batch) if (live.get(seat.id)?.topics.includes(topic.slug)
+      && english.get(seat.id)?.status === "ready") ready.push(seat);
+  }
+  return ready;
+}
 
 /** Every listed report of the topic, selected or not (收录). */
 function poolTotal(t: Topic, now?: Date): Promise<number> {
@@ -302,15 +402,17 @@ function poolTotal(t: Topic, now?: Date): Promise<number> {
   return count.get();
 }
 
-export async function loadTopicPage(slug: string, page: number, now?: Date): Promise<TopicPage | null> {
+export async function loadTopicPage(slug: string, page: number, now?: Date, lang: "zh-CN" | "en" = "zh-CN"): Promise<TopicPage | null> {
   const topic = findTopic(slug);
   if (!topic || !Number.isInteger(page) || page < 1) return null;
   const index = await topicIndex(now);
   const seats = index.bySlug.get(slug)!;
-  const pageCount = Math.max(1, Math.ceil(seats.length / TOPIC_PAGE_SIZE));
-  if (page > pageCount) return null;
-  const ids = seats.slice((page - 1) * TOPIC_PAGE_SIZE, page * TOPIC_PAGE_SIZE).map((s) => s.id);
+  if (page > Math.max(1, Math.ceil(seats.length / TOPIC_PAGE_SIZE))) return null;
   const at = now ?? new Date();
+  const readySeats = lang === "en" ? await englishReadySeats(seats, topic, at) : null;
+  const pageCount = Math.max(1, Math.ceil((readySeats ?? seats).length / TOPIC_PAGE_SIZE));
+  if (page > pageCount) return null;
+  const ids = (readySeats ?? seats).slice((page - 1) * TOPIC_PAGE_SIZE, page * TOPIC_PAGE_SIZE).map((s) => s.id);
   // Reports read again before the page names them: the newest few, for the topic's latest one, and the
   // ones the modules' parts may name.
   const recheck = seats.slice(0, LATEST_CANDIDATES).map((s) => s.id);
@@ -329,10 +431,24 @@ export async function loadTopicPage(slug: string, page: number, now?: Date): Pro
     currentSeats(recheck, at, [topic]),
   ]);
   const groupName = TOPIC_GROUPS.find((g) => g.key === topic.group)?.name ?? "";
+  const english = lang === "en" ? await englishItemStates([...new Set([...ids, ...recheck,
+    ...(readySeats?.[0] ? [readySeats[0].id] : [])])], at) : null;
+  const projected = english ? await englishFeedItems(rows.map(row => toFeedItemSummary(row)), at) : null;
+  const summary = summarize(topic, seats, index.at, brands, live);
+  const firstReady = readySeats?.[0];
+  const firstState = firstReady ? english?.get(firstReady.id) : null;
+  const latestEn = firstReady && firstState?.status === "ready"
+    ? { title: firstState.copy.title, at: firstReady.at.toISOString() } : null;
   return {
-    topic: { ...summarize(topic, seats, index.at, brands, live), groupName, poolTotal: pool },
-    modules: Object.fromEntries(parts.map((part) => [part.name, part.part(live)])),
-    items: rows.map(toFeedItemSummary),
+    topic: english ? { ...summary, ...englishTopic(topic),
+      latest: latestEn,
+      groupName: ENGLISH_TOPIC_GROUPS.find((g) => g.key === topic.group)?.name ?? "", poolTotal: pool }
+      : { ...summary, groupName, poolTotal: pool },
+    modules: english ? {} : Object.fromEntries(parts.map((part) => [part.name, part.part(live)])),
+    items: rows.flatMap(row => {
+      const item = projected?.get(row.id) ?? (projected ? null : toFeedItemSummary(row));
+      return item ? [item] : [];
+    }),
     page,
     pageCount,
     pageSize: TOPIC_PAGE_SIZE,
@@ -342,8 +458,8 @@ export async function loadTopicPage(slug: string, page: number, now?: Date): Pro
 const STORY_TOPICS = 6;
 
 /** The topics of a story's reports, most reports first. */
-export async function topicsOfStory(storyId: number, now = new Date()): Promise<TopicLink[]> {
-  const rows = await sql<{ topics: string[] }[]>`
+export async function topicsOfStory(storyId: number, now = new Date(), db: Db = sql): Promise<TopicLink[]> {
+  const rows = await db<{ topics: string[] }[]>`
     SELECT DISTINCT ON (p.article_id) ${topicMembership()} AS topics
     FROM facts f JOIN fact_articles fa ON fa.fact_id = f.id JOIN publications p ON p.article_id = fa.article_id
     JOIN sources s ON s.id = p.source_id

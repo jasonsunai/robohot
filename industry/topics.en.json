@@ -1,0 +1,93 @@
+{
+  "groups": [
+    { "key": "company", "name": "Companies and products", "blurb": "Follow robotics companies and research institutions across products, models, funding, applications, and partnerships." },
+    { "key": "field", "name": "Technology areas", "blurb": "Browse ten areas by their core technical contribution. A substantial contribution may span multiple areas." },
+    { "key": "genre", "name": "Content types", "blurb": "Browse releases, research, evaluations, guides, opinions, trends, industry news, and policy by their main information type." }
+  ],
+  "topics": {
+    "multimodal": {
+      "name": "Perception and localization",
+      "definition": "Vision, 3D and tactile perception; sensor fusion; SLAM; mapping and relocalization; body pose, contact state, and terrain estimation. This area asks what the environment and robot are like now. Sensor hardware design belongs under Robot hardware and key components."
+    },
+    "agent": {
+      "name": "Planning and decision making",
+      "definition": "Task decomposition, behavior trees, joint task and motion planning, path and trajectory planning, autonomous navigation, obstacle avoidance, foothold planning, and multi-robot task allocation. This area asks what to do, in what order, and by which route or action. Pose estimation belongs under Perception and localization; trajectory tracking belongs under Motion control."
+    },
+    "motion-control": {
+      "name": "Motion control",
+      "definition": "Dynamics, trajectory tracking, force and impedance control, model predictive control, legged locomotion, gait, balance, whole-body control, disturbance rejection, and coordinated movement and manipulation. Covers execution on quadrupeds, humanoids, arms, and other robots; a robot demonstration alone does not qualify."
+    },
+    "manipulation": {
+      "name": "Grasping and manipulation",
+      "definition": "Grasping, dexterous hand manipulation, dual-arm coordination, assembly, contact-rich manipulation, deformable objects, tool use, and mobile manipulation. The focus is changing an object's state or completing a manipulation task. Hand mechanisms and joint hardware belong under Robot hardware and key components."
+    },
+    "embodied": {
+      "name": "Robot models and learning",
+      "definition": "Robot VLA models, general action and world models, imitation and reinforcement learning, skill and motion policy learning, online adaptation, and transfer across tasks and robot bodies. The contribution is a model, policy, or learning method. Dataset releases belong under Data and simulation; inference deployment belongs under Software and compute systems."
+    },
+    "data-training": {
+      "name": "Data and simulation",
+      "definition": "Demonstration, teleoperation for data collection, motion retargeting, robot datasets, data quality, physics simulation, synthetic data, digital twins, domain randomization, and sim-to-real transfer. The focus is data, environments, and tools for training and validation. Simulation used only to validate a new learning algorithm does not automatically qualify."
+    },
+    "robot-hardware": {
+      "name": "Robot hardware and key components",
+      "definition": "Robot morphology, mechanisms, leg and dexterous hand hardware, soft and biomimetic structures, electromechanical design, motors, gearboxes, actuators, joint modules, drives, and sensor hardware. A product announcement or funding round without technical detail does not qualify. Robot chips and computing platforms belong under Software and compute systems."
+    },
+    "engineering": {
+      "name": "Software and compute systems",
+      "definition": "ROS 2, middleware, communications, hardware drivers, calibration, real-time systems, systems integration, fleet operations, compute platforms, on-device inference, model deployment, and power and latency optimization. Mentioning ROS, MCP, or open source alone does not determine the category."
+    },
+    "voice": {
+      "name": "Human-robot interaction and collaboration",
+      "definition": "Natural language, voice and gesture interaction, intent understanding, shared autonomy, teleoperation experience, and human-robot collaboration. Teleoperation for training data collection belongs under Data and simulation; work on operator interaction, feedback, or collaboration belongs here."
+    },
+    "safety": {
+      "name": "Safety and reliability",
+      "definition": "Functional safety, collision protection, fall prevention, fault detection and recovery, durability and reliability testing, and robot system security. Merely avoiding falls in a routine control experiment does not make it safety research. General chatbot alignment is outside robot technology areas."
+    },
+    "model-releases": {
+      "name": "Model releases",
+      "definition": "New robot models, new versions, or first-time weight releases. Benchmark results for an existing model belong under Benchmarks; changes only to pricing, quotas, or service availability belong under Product updates."
+    },
+    "product-updates": {
+      "name": "Product updates",
+      "definition": "Launches and feature updates for robot bodies, components, software tools, applications, and development platforms, including changes to price, quotas, or service availability. Usage instructions belong under Guides and practice; actual business actions belong under Industry news."
+    },
+    "papers": {
+      "name": "Research papers",
+      "definition": "Papers, technical reports, research datasets, and new benchmark designs centered on a new method, experiment, or finding. Releasing code or a physical robot demonstration alongside a paper does not change its main research contribution."
+    },
+    "benchmarks": {
+      "name": "Benchmarks and evaluations",
+      "definition": "Test results, comparisons, reproductions, leaderboard changes, and disputes about evaluation methods for existing models, robots, or systems. New methods or benchmark designs belong under Research papers; promotional demonstrations are not automatically evaluations."
+    },
+    "tutorials": {
+      "name": "Guides and practice",
+      "definition": "Reusable methods, tool usage, explanations, and engineering retrospectives for robotics development, integration, debugging, training, and operations. A tool launch belongs under Product updates; content centered on a judgment or argument belongs under Opinions."
+    },
+    "opinions": {
+      "name": "Opinions",
+      "definition": "Explanations, judgments, arguments, predictions, and interview views. The author's fame, position, or company does not decide this category. Actual actions such as announcing funding belong under Industry news."
+    },
+    "trends": {
+      "name": "Patterns and trends",
+      "definition": "Observations and analysis of sustained change across companies, groups, or the industry, including usage, technical capability, market structure, and social effects. Personal arguments belong under Opinions; one-off business actions belong under Industry news."
+    },
+    "industry": {
+      "name": "Industry news",
+      "definition": "Completed financing, acquisitions, business and personnel changes, orders, capacity, partnerships, customer pilots, deployments, litigation, and accident investigations in robotics. Policy or regulatory releases belong under Policy and regulation; usage methods belong under Guides and practice."
+    },
+    "policy": {
+      "name": "Policy and regulation",
+      "definition": "Robotics policy, law, regulatory measures, technical standards, market access, and compliance rules or changes. Safety algorithms belong under Research papers or Guides and practice; safety performance testing belongs under Benchmarks and evaluations; accident investigations belong under Industry news."
+    },
+    "hugging-face": {
+      "name": "Hugging Face",
+      "definition": "Updates on Hugging Face's LeRobot, robot datasets, models, and open source development tools."
+    },
+    "nvidia": {
+      "name": "NVIDIA",
+      "definition": "Updates on NVIDIA's robotics simulation, Isaac development tools, robot models, and on-device computing."
+    }
+  }
+}

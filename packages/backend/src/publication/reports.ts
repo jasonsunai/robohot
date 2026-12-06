@@ -2,13 +2,14 @@
 // listed; a missing date is a 404, never another day. Withdrawn citations are marked, not shown.
 import type { ReportCitation, ReportDetail, ReportIndexEntry, ReportNavigationEntry, ReportKind } from "@aihot/contracts/site";
 import { REPORTS, SITE, withSubject } from "@aihot/site";
-import { sql } from "../db.ts";
+import { sql, type Db } from "../db.ts";
 import { cached, type Cached } from "../lib/cache.ts";
 import { proxiedImage, proxiedImageSet } from "../media/imgproxy.ts";
 import { isoWeekRange, monthRange } from "@aihot/contracts/time";
 import { dailyUrl, itemUrl, periodUrl, siteUrl } from "./links.ts";
 import { publicSourceName } from "./rules.ts";
 import { listedCondition } from "./scope.ts";
+import { englishReportIndexRows, loadEnglishReport } from "./report-localizations.ts";
 
 export type { ReportKind };
 
@@ -32,11 +33,11 @@ interface Availability {
   publishedAt: Date | null;
 }
 
-async function availability(ids: string[]): Promise<Map<string, Availability>> {
+async function availability(ids: string[], db: Db = sql, now = new Date()): Promise<Map<string, Availability>> {
   const out = new Map<string, Availability>();
   if (ids.length === 0) return out;
-  const rows = await sql<{ id: string; available: boolean; summary: string | null; first_party: boolean; source_id: string; source_name: string | null; icon_url: string | null; at: Date | null }[]>`
-    SELECT p.article_id AS id, (${listedCondition(new Date())}) AS available, p.summary, (s.tier = 'T1') AS first_party, p.source_id, s.name AS source_name, s.icon_url,
+  const rows = await db<{ id: string; available: boolean; summary: string | null; first_party: boolean; source_id: string; source_name: string | null; icon_url: string | null; at: Date | null }[]>`
+    SELECT p.article_id AS id, (${listedCondition(now)}) AS available, p.summary, (s.tier = 'T1') AS first_party, p.source_id, s.name AS source_name, s.icon_url,
       coalesce(p.published_at, p.discovered_at) AS at
     FROM publications p LEFT JOIN sources s ON s.id = p.source_id
     WHERE p.article_id IN ${sql(ids)}`;
@@ -164,11 +165,12 @@ async function dailyLeads(rows: Array<{ key: string; content: Record<string, any
  * A weekly's or monthly's overview: the one written for it, else what it carries, naming the first three
  * of its lead, highlights and entries still public. `gone` must cover every entry.
  */
-function periodOverview(content: Record<string, any>, kind: "weekly" | "monthly", gone: Set<string>): string | null {
+function periodOverview(content: Record<string, any>, kind: "weekly" | "monthly", gone: Set<string>, english = false): string | null {
   const changed = entriesOf(content, "periodic").some((e) => e.itemId && gone.has(e.itemId));
   if (!changed && typeof content.overview === "string" && content.overview) return content.overview;
   const shown = leadCandidates(content, "periodic").filter((e) => !e.itemId || !gone.has(String(e.itemId)));
   if (!shown.length) return null;
+  if (english) return `This ${kind === "weekly" ? "week" : "month"} features ${shown.length} ${shown.length === 1 ? "story" : "stories"}. Highlights: ${shown.slice(0, 3).map((e) => e.title).join("; ")}.`;
   return `${kind === "weekly" ? "本周" : "本月"} ${shown.length} ${REPORTS.entry.measure}${REPORTS.entry.noun}，最受关注的是：${shown.slice(0, 3).map((e) => e.title).join("；")}。`;
 }
 
@@ -200,9 +202,9 @@ const goneIn = (avail: Map<string, Availability>) => new Set([...avail].filter((
 const stillPublic = (raw: Record<string, any>, avail: Map<string, Availability>) => !raw.itemId || (avail.get(raw.itemId)?.available ?? true);
 
 /** Frozen citation fields, with current source metadata and a public summary only if none was saved. */
-function citationMetadata(raw: Record<string, any>, a: Availability | undefined) {
+function citationMetadata(raw: Record<string, any>, a: Availability | undefined, english = false) {
   return {
-    summary: raw.summary ?? a?.summary ?? null,
+    summary: raw.summary ?? (english ? null : a?.summary) ?? null,
     sourceName: String(a?.sourceName ?? raw.sourceName ?? raw.source?.name ?? ""),
     sourceUrl: String(raw.sourceUrl ?? raw.links?.original ?? ""),
     publishedAt: a?.publishedAt?.toISOString() ?? (raw.publishedAt ? new Date(raw.publishedAt).toISOString() : null),
@@ -215,7 +217,7 @@ function sectionSummary(section: Record<string, any>, avail: Map<string, Availab
   return typeof section.summary === "string" && section.summary ? section.summary : null;
 }
 
-function citationFrom(raw: Record<string, any>, avail: Map<string, Availability>): ReportCitation {
+function citationFrom(raw: Record<string, any>, avail: Map<string, Availability>, english = false): ReportCitation {
   const id = raw.itemId ?? null;
   const a = id ? avail.get(id) : undefined;
   if (!stillPublic(raw, avail)) {
@@ -226,7 +228,7 @@ function citationFrom(raw: Record<string, any>, avail: Map<string, Availability>
     };
   }
   const iconSrcSet = a?.sourceIcon ? proxiedImageSet(a.sourceIcon, "avatar") : null;
-  const metadata = citationMetadata(raw, a);
+  const metadata = citationMetadata(raw, a, english);
   return {
     itemId: id,
     title: String(raw.title ?? ""),
@@ -252,10 +254,10 @@ function citedSources(content: Record<string, any>, kind: "daily" | "periodic", 
  * A cited entry with what a daily entry composed by rule adds: how many other sources reported the
  * event, the event's other developments listed under it (titles only), and the earlier daily it follows.
  */
-function entryCitation(raw: Record<string, any>, avail: Map<string, Availability>): ReportCitation {
-  const citation = citationFrom(raw, avail);
+function entryCitation(raw: Record<string, any>, avail: Map<string, Availability>, english = false): ReportCitation {
+  const citation = citationFrom(raw, avail, english);
   if (!citation.available) return citation;
-  const related: ReportCitation[] = (raw.related ?? []).map((r: Record<string, any>) => ({ ...citationFrom(r, avail), summary: null }));
+  const related: ReportCitation[] = (raw.related ?? []).map((r: Record<string, any>) => ({ ...citationFrom(r, avail, english), summary: null }));
   return {
     ...citation,
     ...(Number(raw.sources) > 1 ? { otherSources: Number(raw.sources) - 1 } : {}),
@@ -292,8 +294,8 @@ export function leadItemOf(leadTitle: string | undefined, highlights: ReportCita
  * A picture for the front page's lead item: its own first sizeable image, else one from another public
  * report of the same event (first-hand first). Items shown as summaries only lend no pictures.
  */
-async function leadCover(itemId: string): Promise<{ url: string; srcSet?: string; width: number | null; height: number | null } | null> {
-  const [row] = await sql<{ m: { url: string; width?: number; height?: number } }[]>`
+async function leadCover(itemId: string, db: Db = sql, now = new Date()): Promise<{ url: string; srcSet?: string; width: number | null; height: number | null } | null> {
+  const [row] = await db<{ m: { url: string; width?: number; height?: number } }[]>`
     SELECT img.m
     FROM publications p JOIN articles a ON a.id = p.article_id
     CROSS JOIN LATERAL (
@@ -301,7 +303,7 @@ async function leadCover(itemId: string): Promise<{ url: string; srcSet?: string
       WHERE m->>'kind' = 'image' AND coalesce((m->>'width')::numeric, 800) >= 480 LIMIT 1
     ) img
     WHERE (p.article_id = ${itemId} OR p.story_id = (SELECT story_id FROM publications WHERE article_id = ${itemId}))
-      AND ${listedCondition(new Date())} AND p.body_mode <> 'summary'
+      AND ${listedCondition(now)} AND p.body_mode <> 'summary'
     ORDER BY (p.article_id = ${itemId}) DESC, p.first_party DESC, coalesce(p.score, 0) DESC, p.article_id
     LIMIT 1`;
   if (!row) return null;
@@ -315,28 +317,45 @@ function readingMinutes(text: string): number {
   return Math.max(1, Math.round([...text].length / 450));
 }
 
-async function neighbors(kind: ReportKind, key: string): Promise<{ prev: string | null; next: string | null }> {
-  const [row] = await sql<{ prev: string | null; next: string | null }[]>`
+async function neighbors(kind: ReportKind, key: string, db: Db = sql): Promise<{ prev: string | null; next: string | null }> {
+  const [row] = await db<{ prev: string | null; next: string | null }[]>`
     SELECT (SELECT key FROM reports WHERE kind = ${kind} AND key < ${key} ORDER BY key DESC LIMIT 1) AS prev,
       (SELECT key FROM reports WHERE kind = ${kind} AND key > ${key} ORDER BY key ASC LIMIT 1) AS next`;
   return { prev: row?.prev ?? null, next: row?.next ?? null };
 }
 
 export async function loadReport(kind: ReportKind, key: string): Promise<ReportDetail | null> {
+  return buildReportDetail(kind, key);
+}
+
+/** English reads the frozen projection and its withdrawal state from the same public snapshot. */
+export async function loadEnglishReportDetail(kind: ReportKind, key: string): Promise<ReportDetail | null> {
+  return sql.begin(async (tx) => {
+    await tx`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`;
+    return buildReportDetail(kind, key, tx, true);
+  });
+}
+
+async function buildReportDetail(kind: ReportKind, key: string, db: Db = sql, english = false): Promise<ReportDetail | null> {
+  const now = new Date();
   // Its number counts every issue of the kind up to it, as the index numbers them (reportIndexRows).
-  const [r] = await sql<(Pick<ReportRow, "content" | "generated_at"> & { issue_number: number })[]>`
-    SELECT r.content, r.generated_at, (SELECT count(*)::int FROM reports earlier WHERE earlier.kind = r.kind AND earlier.key <= r.key) AS issue_number
+  const [r] = await db<(Pick<ReportRow, "content" | "generated_at"> & { id: number; issue_number: number })[]>`
+    SELECT r.id, r.content, r.generated_at, (SELECT count(*)::int FROM reports earlier WHERE earlier.kind = r.kind AND earlier.key <= r.key) AS issue_number
     FROM reports r WHERE r.kind = ${kind} AND r.key = ${key}`;
   if (!r) return null;
-  const c = r.content;
+  const projection = english ? await loadEnglishReport(r.id, db, now) : null;
+  if (english && projection?.status !== "ready") return null;
+  const c = projection?.status === "ready" ? projection.content : r.content;
   const entries: Array<Record<string, any>> = [
     ...(c.sections ?? []).flatMap((s: any) => s.items ?? []),
     ...(c.flashes ?? []),
     ...(c.themes ?? []).flatMap((t: any) => t.storyRefs ?? []),
   ];
   const rawItems = [...entries, ...entries.flatMap((e) => e.related ?? [])];
-  const avail = await availability([...new Set(rawItems.map((i) => i.itemId).filter(Boolean))]);
-  const cite = (raw: Record<string, any>) => entryCitation(raw, avail);
+  const avail = await availability([...new Set(rawItems.map((i) => i.itemId).filter(Boolean))], db, now);
+  // The readiness check and this availability read share a repeatable-read snapshot.
+  if (english && [...avail.values()].some((entry) => !entry.available)) return null;
+  const cite = (raw: Record<string, any>) => entryCitation(raw, avail, english);
 
   const sections: ReportDetail["sections"] = kind === "daily"
     ? (c.sections ?? []).map((s: any) => ({ label: String(s.label), summary: null, items: (s.items ?? []).map(cite) }))
@@ -353,15 +372,21 @@ export async function loadReport(kind: ReportKind, key: string): Promise<ReportD
   const gone = goneIn(avail);
   const hasCitedLead = !!c.leadItemId || !!writtenLeadId(c, kind === "daily" ? "daily" : "periodic");
   const named = hasCitedLead ? issueLead(c, kind === "daily" ? "daily" : "periodic", gone) : null;
-  const overview = kind === "daily" ? c.overview ?? null : periodOverview(c, kind, gone);
+  const overview = kind === "daily" ? c.overview ?? null : periodOverview(c, kind, gone, english);
   const leadItem = hasCitedLead
     ? all.find((x) => x.itemId === named?.itemId)
     : kind === "daily" ? leadItemOf(c.lead?.title, highlights, all) : (highlights.find((x) => x.available) ?? all.find((x) => x.available));
-  const [{ prev, next }, picture] = await Promise.all([neighbors(kind, key), leadItem?.itemId && leadItem.available ? leadCover(leadItem.itemId) : null]);
+  const [{ prev, next }, picture] = await Promise.all([
+    english ? listEnglishReports(kind).then(index => ({
+      prev: index.find(entry => entry.key < key)?.key ?? null,
+      next: index.filter(entry => entry.key > key).at(-1)?.key ?? null,
+    })) : neighbors(kind, key, db),
+    leadItem?.itemId && leadItem.available ? leadCover(leadItem.itemId, db, now) : null,
+  ]);
   const cover = picture && leadItem ? { ...picture, caption: kind === "daily" || c.leadItemId ? null : leadItem.title } : null;
   const headline = kind === "daily" ? null : periodicHeadline(c);
-  const title = kind === "daily" ? `${withSubject("日报")} · ${key}`
-    : String((hasCitedLead && c.title === headline ? named?.title : c.title) ?? (kind === "weekly" ? `${SITE.name} 周报 · ${key}` : `${SITE.name} 月报 · ${key}`));
+  const title = kind === "daily" ? `${english ? `${SITE.name} Daily` : withSubject("日报")} · ${key}`
+    : String((hasCitedLead && c.title === headline ? named?.title : c.title) ?? (english ? `${SITE.name} ${kind === "weekly" ? "Weekly" : "Monthly"} · ${key}` : kind === "weekly" ? `${SITE.name} 周报 · ${key}` : `${SITE.name} 月报 · ${key}`));
   return {
     kind,
     key,
@@ -418,6 +443,18 @@ export async function listReports(kind: ReportKind, limit = INDEX_LIMIT): Promis
     issueNumber: r.issue_number,
     title: issueLead(r.content, shape, gone)?.title ?? null,
     count: entriesOf(r.content, shape).length,
+  }));
+}
+
+/** English archive entries have current frozen projections; a missing issue never inherits Chinese copy. */
+export async function listEnglishReports(kind: ReportKind, limit = INDEX_LIMIT): Promise<ReportIndexEntry[]> {
+  const rows = await englishReportIndexRows(kind, limit);
+  const shape = kind === "daily" ? "daily" : "periodic";
+  return rows.map((row) => ({
+    key: row.key,
+    issueNumber: row.issueNumber,
+    title: issueLead(row.content, shape, new Set())?.title ?? null,
+    count: entriesOf(row.content, shape).length,
   }));
 }
 

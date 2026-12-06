@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS translation_fragment_runs (article_id text NOT NULL REFERENCES articles(id) ON DELETE CASCADE, lang text NOT NULL, revision integer NOT NULL, attempt_tag text, PRIMARY KEY (article_id, lang, revision));

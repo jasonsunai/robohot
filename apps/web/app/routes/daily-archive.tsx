@@ -1,3 +1,4 @@
+import { useLocale } from "../lib/use-locale";
 import { useLoaderData } from "react-router";
 import { IntentLink } from "../components/ui/IntentLink";
 import type { ReportIndexEntry, ReportIndexResponse } from "@aihot/contracts/site";
@@ -28,21 +29,22 @@ export function meta({ loaderData }: { loaderData?: { index: ReportIndexEntry[] 
 }
 
 export default function DailyArchive() {
+  const { text: ui, locale, english, path: localPath } = useLocale();
   const { index, today } = useLoaderData<typeof loader>();
-  const months = archiveGroups("daily", index);
+  const months = archiveGroups("daily", index, locale);
   return (
-    <ReportLayout kind="daily" index={index} current={null} today={today} back={{ to: "/daily", label: "日报" }} title="日报合订本">
+    <ReportLayout kind="daily" index={index} current={null} today={today} back={{ to: localPath("/daily"), label: ui("日报", "Daily") }} title={ui("日报合订本", "Daily archive")}>
       <div className="@container">
         <header className="pt-5 lg:pt-0">
           <div className="flex items-center justify-between gap-4 text-[12px] text-ink-4">
-            <span>{`${SITE.name} · ${withSubject("日报")}`}</span>
+            <span>{english ? `${SITE.name} · Daily` : `${SITE.name} · ${withSubject("日报")}`}</span>
             <span>
-              共 <span className="num">{index[0]?.issueNumber ?? 0}</span> 期
+              {ui("共", "Total ")} <span className="num">{index[0]?.issueNumber ?? 0}</span> {ui("期", " editions")}
             </span>
           </div>
           <div className="py-6 @[880px]:py-8">
             <h1 id="report-start" data-page-title="">
-              <span className="sr-only">日报合订本</span>
+              <span className="sr-only">{ui("日报合订本", "Daily archive")}</span>
               <Nameplate which="archive" className="block h-[50px] w-auto @[520px]:h-[70px] @[880px]:h-[98px]" />
             </h1>
           </div>
@@ -52,16 +54,16 @@ export default function DailyArchive() {
           <SectionPage key={m.id} id={`m-${m.id}`} label={m.label}>
             <Rows items={m.entries}>
               {(e, cell) => (
-                <IntentLink viewTransition key={e.key} to={`/daily/${e.key}`} className={`group flex gap-4 py-4 ${cell}`}>
+                <IntentLink viewTransition key={e.key} to={localPath(`/daily/${e.key}`)} className={`group flex gap-4 py-4 ${cell}`}>
                   <span className="flex w-9 shrink-0 flex-col items-center">
                     <span className="num text-[24px] font-black leading-none tracking-[-0.03em] text-ink transition-colors group-hover:text-accent">{e.key.slice(8, 10)}</span>
-                    <span className="mt-1.5 text-[10.5px] leading-none text-ink-4">{weekdayShort(e.key)}</span>
+                    <span className="mt-1.5 text-[10.5px] leading-none text-ink-4">{english ? new Date(e.key + "T00:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) : weekdayShort(e.key)}</span>
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-bold leading-[1.55] text-ink transition-colors group-hover:text-accent">{e.title ?? `${withSubject("日报")} ${e.key}`}</span>
+                    <span className="block text-[15px] font-bold leading-[1.55] text-ink transition-colors group-hover:text-accent">{e.title ?? (english ? `Daily ${e.key}` : `${withSubject("日报")} ${e.key}`)}</span>
                     {!!e.count && (
                       <span className="mt-1 block text-[12px] text-ink-4">
-                        <span className="num">{e.count}</span>{` ${ENTRIES_UNIT}`}
+                        <span className="num">{e.count}</span>{english ? " developments" : ` ${ENTRIES_UNIT}`}
                       </span>
                     )}
                   </span>

@@ -1,7 +1,7 @@
 // Site navigation in one place: the desktop sidebar's sections and the phone tab bar's tabs, the engine's
 // and the site's modules'.
 import type { ReactNode } from "react";
-import { subjectAfter, withSubject } from "@aihot/site";
+import { NAV, subjectAfter, withSubject } from "@aihot/site";
 import { webModules } from "../../site-modules";
 import {
   IconBolt, IconBookmark, IconDoc, IconFlame, IconGrid, IconHeart, IconHistory, IconList, IconMessage, IconPlug, IconUser,
@@ -16,6 +16,8 @@ export interface NavItem {
   /** Shows the unread dot while the changelog has news. */
   changelog?: boolean;
 }
+
+const visibleNav = (to: string) => !NAV.hidden.includes(to.replace(/^\/en(?=\/|$)/, "") || "/");
 
 const SECTIONS: Array<{ title: string; items: NavItem[] }> = [
   {
@@ -54,7 +56,32 @@ export function sidebar(): Array<{ title: string; items: NavItem[] }> {
     if (section) section.items.push(...m.sidebar.items);
     else sections.push({ title: m.sidebar.section, items: [...m.sidebar.items] });
   }
-  return [...sections, more];
+  return [...sections, more].map(s => ({ ...s, items: s.items.filter(item => visibleNav(item.to)) })).filter(s => s.items.length);
+}
+
+/** English navigation exposes only routes that actually serve English content. */
+export function englishSidebar(): Array<{ title: string; items: NavItem[] }> {
+  const sections = [
+    { title: "Content", items: [
+      { to: "/en", label: "Featured", icon: IconBolt, end: true },
+      { to: "/en/all", label: "All updates", icon: IconList },
+      { to: "/en/hot", label: "Trending", icon: IconFlame },
+      { to: "/en/daily", label: "Daily", icon: IconDoc },
+      { to: "/en/weekly", label: "Weekly", icon: IconDoc },
+      { to: "/en/monthly", label: "Monthly", icon: IconDoc },
+      { to: "/en/topics", label: "Topics", icon: IconGrid },
+      { to: "/en/starred", label: "Bookmarks", icon: IconBookmark },
+    ] },
+    { title: "About this site", items: [
+      { to: "/en/more", label: "More", icon: IconUser },
+      { to: "/en/about", label: "About", icon: IconHeart },
+      { to: "/en/changelog", label: "Changelog", icon: IconHistory, changelog: true },
+      { to: "/en/feedback", label: "Feedback", icon: IconMessage },
+      { to: "/en/terms", label: "Terms", icon: IconDoc },
+      { to: "/en/privacy", label: "Privacy", icon: IconDoc },
+    ] },
+  ];
+  return sections.map(s => ({ ...s, items: s.items.filter(item => visibleNav(item.to)) })).filter(s => s.items.length);
 }
 
 /** A sidebar entry is lit on its pages; 日报 also covers weekly and monthly reports. */
@@ -94,5 +121,15 @@ const ENGINE_TABS: Tab[] = [
 
 /** The tab bar: the engine's, the modules' before 我的. */
 export function tabs(): Tab[] {
-  return [...ENGINE_TABS.slice(0, -1), ...webModules().flatMap((m) => m.tabs ?? []), ENGINE_TABS.at(-1)!];
+  return [...ENGINE_TABS.slice(0, -1), ...webModules().flatMap((m) => m.tabs ?? []), ENGINE_TABS.at(-1)!].filter(tab => visibleNav(tab.to));
+}
+
+export function englishTabs(): Tab[] {
+  const entries: Tab[] = [
+    { key: "featured", to: "/en", label: "Featured", icon: IconBolt },
+    { key: "hot", to: "/en/hot", label: "Trending", icon: IconFlame },
+    { key: "daily", to: "/en/daily", label: "Daily", icon: IconDoc },
+    { key: "me", to: "/en/more", label: "My", icon: IconUser },
+  ];
+  return entries.filter(tab => visibleNav(tab.to));
 }

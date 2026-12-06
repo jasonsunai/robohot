@@ -1,4 +1,10 @@
-import { RELATIONS, STORY_REVIEW_MIN_CONFIDENCE, TIE_MIN_CONFIDENCE, type Relation, type ReportView } from "@aihot/backend/events/relate";
+import {
+  RELATIONS,
+  STORY_REVIEW_MIN_CONFIDENCE,
+  TIE_MIN_CONFIDENCE,
+  type Relation,
+  type ReportView,
+} from "@aihot/backend/events/relate";
 
 export interface RelationGoldReport {
   title: string;
@@ -6,7 +12,12 @@ export interface RelationGoldReport {
   firstParty: boolean;
   publishedAt: string | null;
   summary: string | null;
-  frame?: { subject?: string | null; action?: string | null; object?: string | null; occurredAt?: string | null } | null;
+  frame?: {
+    subject?: string | null;
+    action?: string | null;
+    object?: string | null;
+    occurredAt?: string | null;
+  } | null;
 }
 
 export interface RelationGoldRow {
@@ -31,7 +42,8 @@ type RelationMatrix = Record<Relation, Record<Relation, number>>;
 export const DEFAULT_RELATION_THRESHOLDS = [...new Set([STORY_REVIEW_MIN_CONFIDENCE, TIE_MIN_CONFIDENCE])];
 
 function record(value: unknown, line: number, field: string): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`line ${line}: ${field} must be an object`);
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error(`line ${line}: ${field} must be an object`);
   return value as Record<string, unknown>;
 }
 
@@ -69,8 +81,10 @@ function parseFrame(value: unknown, line: number): RelationGoldReport["frame"] {
 function parseReport(value: unknown, line: number, field: string): RelationGoldReport {
   const obj = record(value, line, field);
   const publishedAt = nullableString(obj, "publishedAt", line);
-  if (publishedAt && Number.isNaN(new Date(publishedAt).getTime())) throw new Error(`line ${line}: ${field}.publishedAt is not a valid date`);
-  if (obj.firstParty !== undefined && typeof obj.firstParty !== "boolean") throw new Error(`line ${line}: ${field}.firstParty must be a boolean`);
+  if (publishedAt && Number.isNaN(new Date(publishedAt).getTime()))
+    throw new Error(`line ${line}: ${field}.publishedAt is not a valid date`);
+  if (obj.firstParty !== undefined && typeof obj.firstParty !== "boolean")
+    throw new Error(`line ${line}: ${field}.firstParty must be a boolean`);
   return {
     title: stringField(obj, "title", line),
     source: stringField(obj, "source", line),
@@ -97,9 +111,8 @@ export function parseRelationGoldJsonl(text: string): RelationGoldRow[] {
     const caseId = stringField(obj, "caseId", line);
     if (ids.has(caseId)) throw new Error(`line ${line}: duplicate caseId ${caseId}`);
     ids.add(caseId);
-    const sampling = obj.samplingContext === undefined
-      ? undefined
-      : record(obj.samplingContext, line, "samplingContext");
+    const sampling =
+      obj.samplingContext === undefined ? undefined : record(obj.samplingContext, line, "samplingContext");
     const gold = record(obj.gold, line, "gold");
     rows.push({
       caseId,
@@ -132,7 +145,7 @@ export function toReportView(report: RelationGoldReport): ReportView {
 
 function rng(seed: number) {
   let state = seed >>> 0;
-  return () => ((state = (state * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+  return () => (state = (state * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 }
 
 export function sampleRelationGold(
@@ -167,7 +180,10 @@ export function relationMetrics(predictions: RelationPrediction[], totalCases = 
   const perClass = Object.fromEntries(
     RELATIONS.map((relation) => {
       const tp = confusionMatrix[relation][relation];
-      const fp = RELATIONS.filter((gold) => gold !== relation).reduce((sum, gold) => sum + confusionMatrix[gold][relation], 0);
+      const fp = RELATIONS.filter((gold) => gold !== relation).reduce(
+        (sum, gold) => sum + confusionMatrix[gold][relation],
+        0,
+      );
       const support = RELATIONS.reduce((sum, predicted) => sum + confusionMatrix[relation][predicted], 0);
       const fn = support - tp;
       const precision = tp / Math.max(1, tp + fp);
@@ -196,7 +212,10 @@ export function relationMetrics(predictions: RelationPrediction[], totalCases = 
 const STORY_POSITIVE = new Set<Relation>(["SAME_OCCURRENCE", "SAME_STORY"]);
 
 export function storyTieMetrics(predictions: RelationPrediction[], threshold: number, totalCases = predictions.length) {
-  let tp = 0, fp = 0, fn = 0, tn = 0;
+  let tp = 0,
+    fp = 0,
+    fn = 0,
+    tn = 0;
   for (const prediction of predictions) {
     const gold = STORY_POSITIVE.has(prediction.gold);
     const predicted = STORY_POSITIVE.has(prediction.relation) && prediction.confidence >= threshold;

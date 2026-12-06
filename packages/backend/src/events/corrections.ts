@@ -2,6 +2,7 @@
 // report out of its fact, put it into the fact an editor names, merge two stories, or ask for a regroup. Each change is
 // written under the article's row lock, which automatic grouping takes too before it writes, and is
 // never undone by automatic grouping, retries or later revisions (only an explicit regroup).
+import { enqueueStoryTranslation } from "../jobs/story-translation.ts";
 import { audit, Conflict } from "../audit.ts";
 import { sql, type Db, type Tx } from "../db.ts";
 import { enqueue, QUEUES } from "../jobs/queue.ts";
@@ -29,6 +30,7 @@ export async function detachFromFact(id: string, reason: string, actor: string) 
     await tx`INSERT INTO grouping_overrides (article_id, reason, actor) VALUES (${id}, ${reason}, ${actor})
              ON CONFLICT (article_id) DO UPDATE SET reason = EXCLUDED.reason, actor = EXCLUDED.actor, created_at = now()`;
     await tx`UPDATE articles SET grouped_at = now(), grouping_status = 'complete', grouping_receipt_id = NULL, grouping_error = NULL, selection_adds_value = true, selection_value_reason = NULL WHERE id = ${id}`;
+    for (const storyId of storyIds) await enqueueStoryTranslation(tx, Number(storyId));
     return { facts: factIds, stories: storyIds };
   });
   await publishArticle(id);
@@ -69,6 +71,7 @@ export async function moveToFact(id: string, factPublicId: string, reason: strin
     const [source] = await tx<{ id: string; signal_group_id: string | null }[]>`SELECT id, signal_group_id FROM sources WHERE id = ${article.source_id}`;
     await recordSignal(tx, target.story_id, id, source!, "editorial", article.at);
     await tx`UPDATE articles SET grouped_at = now(), grouping_status = 'complete', grouping_receipt_id = NULL, grouping_error = NULL, selection_adds_value = true, selection_value_reason = NULL WHERE id = ${id}`;
+    for (const storyId of [...stories, Number(target.story_id)]) await enqueueStoryTranslation(tx, storyId);
     return { fact: Number(target.id), story: Number(target.story_id), facts, stories };
   });
   if (!moved) return null;

@@ -8,9 +8,11 @@ import { after, test } from "node:test";
 import { closeDb, sql } from "@aihot/backend/db";
 import { EMBEDDING_DIMS, ensureEmbeddings } from "@aihot/backend/providers/embeddings";
 import { ModelOutputError } from "@aihot/backend/providers/llm";
+import { ReceiptBusyError } from "@aihot/backend/providers/receipts";
 
 let answer: unknown;
-const provider = await stub(() => answer);
+let hold: { started: () => void; resume: Promise<void> } | undefined;
+const provider = await stub(async () => { hold?.started(); await hold?.resume; return answer; });
 process.env.DASHSCOPE_BASE_URL = `${provider.url}/v1`;
 process.env.DASHSCOPE_API_KEY = "test-key";
 after(async () => { await provider.close(); await closeDb(); });
@@ -64,4 +66,40 @@ test("out-of-order embeddings keep their inputs, and a rolled-back batch reuses 
   const [completed] = await sql`SELECT status, completed_at FROM receipts WHERE purpose='embedding' AND subject=${`article:${items[0]!.id}`}`;
   assert.equal(completed!.status, "completed");
   assert.ok(completed!.completed_at);
+});
+
+test("stored batches drop duplicate vectors from receipts and recover replaced texts", async () => {
+  const id = tag();
+  const original = { id: `${id}-swap`, text: `${id} original` };
+  answer = { data: [{ index: 0, embedding: vector(3) }] };
+  await ensureEmbeddings([original]);
+  const [receipt] = await sql`SELECT status, response FROM receipts WHERE subject=${`article:${original.id}`} AND status='completed'`;
+  assert.ok(receipt);
+  assert.equal(receipt!.response.data, undefined);
+  await ensureEmbeddings([{ ...original, text: `${id} changed` }]);
+  const before = provider.hits();
+  const restored = await ensureEmbeddings([original]);
+  assert.deepEqual(restored.get(original.id), vector(3));
+  assert.equal(provider.hits(), before + 1);
+});
+
+test("concurrent identical batches share one paid request and recover through stored vectors", async () => {
+  const id = tag();
+  const items = [{ id, text: `${id} concurrent` }];
+  const started = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  hold = { started: started.resolve, resume: resume.promise };
+  answer = { data: [{ index: 0, embedding: vector(4) }] };
+  const before = provider.hits();
+  const first = ensureEmbeddings(items);
+  try {
+    await started.promise;
+    await assert.rejects(ensureEmbeddings(items), ReceiptBusyError);
+  } finally {
+    resume.resolve();
+    hold = undefined;
+    await first;
+  }
+  assert.deepEqual((await ensureEmbeddings(items)).get(id), vector(4));
+  assert.equal(provider.hits(), before + 1);
 });

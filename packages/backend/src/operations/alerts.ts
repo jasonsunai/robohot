@@ -15,7 +15,7 @@ import { backupConfigured } from "./backup.ts";
 import { GROUPING_WARN_AFTER_MS, waitingSelectedNews } from "./grouping.ts";
 import { upstreamFindings } from "../media/upstream.ts";
 import { responder, serverModules } from "../modules.ts";
-import { sourceHealth, sourceHealthList } from "../sources/health.ts";
+import { RHYTHM_WINDOW_DAYS, rhythmText, sourceHealth, sourceHealthList } from "../sources/health.ts";
 
 const REPEAT_MS: Record<Exclude<Level, "later">, number> = { now: 3600_000, today: 24 * 3600_000 };
 
@@ -93,8 +93,11 @@ export async function collectFindings(now = Date.now()): Promise<Finding[]> {
           .join("；") + "，精选和热点会缺内容",
         heals: p!.waiting >= 10 ? "服务恢复后会自动补处理" : "不会，需要修好后重新处理这些文章",
         action: "转给 AI 处理",
-        detail: errors.map((e) => `${e.error}（${e.n}）`).join("；") || "没有记录错误",
-        since: p!.waiting >= 10 && p!.oldest ? p!.oldest : undefined,
+        // The oldest waiting article is the first fact a reader needs, but it is not when the backlog began:
+        // one article left over from days ago outlives every episode, and passing its discovery time as
+        // `since` made one message claim 47 hours for a backlog that built up in three. The alert's own
+        // first sighting is the episode's length (Finding.since), and the age is reported as a fact instead.
+        detail: [p!.oldest && `最老的一篇 ${beijingStamp(p!.oldest)} 收进`, errors.map((e) => `${e.error}（${e.n}）`).join("；") || "没有记录错误"].join("；"),
       });
     }
     out.push(...await dailyReportFindings(now));
@@ -162,10 +165,23 @@ export async function collectFindings(now = Date.now()): Promise<Finding[]> {
         key: `sources.unstable.${group.mode}`, level: "later", title: `${group.name}有 ${group.unstable.length} 个信源反复抓取失败`,
         detail: sourceHealthList(group.unstable, s => `近 7 天失败 ${s.failed}/${s.runs} 次`) + "；即使最近成功也需检查，避免继续漏收",
       });
-      if (group.silent.length) out.push({
-        key: `sources.silent.${group.mode}`, level: "later", title: `${group.name}有 ${group.silent.length} 个信源 7 天未发现新内容`,
-        detail: sourceHealthList(group.silent, s => `近 7 天 ${s.runs} 次抓取、0 条新发现`) + "；需对照原站，区分低频更新与采集失效",
+      if (group.overdue.length) out.push({
+        key: `sources.overdue.${group.mode}`, level: "later", title: `${group.name}有 ${group.overdue.length} 个信源超出自身更新节奏`,
+        detail: sourceHealthList(group.overdue, rhythmText) + "；先对照原站，区分采集失效与它自己变慢",
       });
+      if (group.unknown.length) {
+        // Two different problems share this list: a source whose output is all older than the window has
+        // no comparable history to time it by, and one that never gave us anything is a collection
+        // problem. Say which is which instead of one vague reason.
+        const never = group.unknown.filter(s => !s.ever_output).length;
+        const thin = group.unknown.length - never;
+        const why = [thin ? `${thin} 个在近 ${RHYTHM_WINDOW_DAYS} 天内的产出历史不足以判断节奏` : "", never ? `${never} 个从未收到过内容` : ""]
+          .filter(Boolean).join("、");
+        out.push({
+          key: `sources.silent.${group.mode}`, level: "later", title: `${group.name}有 ${group.unknown.length} 个信源 7 天没有新内容`,
+          detail: sourceHealthList(group.unknown, rhythmText) + `；${why}，判断不了节奏，仍需留意`,
+        });
+      }
       if (group.quality.length) out.push({
         key: `sources.quality.${group.mode}`, level: "later", title: `${group.name}有 ${group.quality.length} 个信源需要核实文章质量`,
         detail: sourceHealthList(group.quality, s => `近 7 天缺发布时间 ${s.undated} 篇、反复修订 ${s.repeated} 篇`) + "；缺时间可能让新闻按历史文章处理，反复修订需核对正文是否混入变化内容",
@@ -200,9 +216,9 @@ export async function collectFindings(now = Date.now()): Promise<Finding[]> {
   return out;
 }
 
-/** What stops when a model service refuses us: the steps that default to its models, else a pointer to the admin. */
-function modelStops(service: string): string {
-  const steps = stepsOnService(service);
+/** What stops when a model service refuses us, using the current routing. */
+async function modelStops(service: string): Promise<string> {
+  const steps = await stepsOnService(service);
   return steps.length ? `${steps.join("、")}停了` : "用到这家模型的步骤停了（看后台“模型与评测”），新内容可能进不了精选";
 }
 /** `stops` is for the services that are not models; a model service's follows from the steps that use it. */
@@ -217,7 +233,7 @@ const PROVIDERS: Record<string, { name: string; where: string; stops?: string }>
   dajiala: { name: "极致了（Dajiala）", stops: "公众号新文章收不到", where: "极致了后台" },
 };
 export const providerName = (service: string) => PROVIDERS[service]?.name ?? service;
-export const providerStops = (service: string) => {
+export const providerStops = async (service: string): Promise<string> => {
   const p = PROVIDERS[service];
   return p ? (p.stops ?? modelStops(service)) : "相关功能停了";
 };
@@ -237,7 +253,7 @@ async function providerFindings(): Promise<Finding[]> {
       level: "today",
       owner: true,
       title: `${providerName(p.service)} 拒绝服务，可能欠费或账号失效`,
-      impact: providerStops(p.service),
+      impact: await providerStops(p.service),
       heals: "不会",
       action: `去${providerConsole(p.service)}看余额和账号状态，充值或恢复后系统会自动继续；两样都正常的话，发起一次维护查原因`,
       detail: `最近 1 小时被拒 ${p.n} 次：${p.last}`,
@@ -252,7 +268,7 @@ async function providerFindings(): Promise<Finding[]> {
       key: `budget.day.${c.service}`,
       level: "later",
       title: `${providerName(c.service)} 过去 24 小时的调用额度用完了`,
-      impact: `${providerStops(c.service)}，直到额度随时间腾出来`,
+      impact: `${await providerStops(c.service)}，直到额度随时间腾出来`,
       heals: "会，额度按 24 小时滚动恢复",
       action: "这次不用处理；如果经常出现，再决定要不要调高额度",
       detail: `24 小时内 ${c.used} 次，上限 ${c.per_day}（budgets 表）`,
@@ -268,6 +284,7 @@ interface AlertState {
 const DAILY_PREFIX = "report.daily:";
 const dailyDate = (key: string) => key.startsWith(DAILY_PREFIX) && isValidDate(key.slice(DAILY_PREFIX.length))
   ? key.slice(DAILY_PREFIX.length) : undefined;
+const dailyScanFrom = (now: number) => addDays(beijingDate(now), -6);
 
 async function alertState(): Promise<AlertState> {
   const [row] = await sql<{ value: AlertState }[]>`SELECT value FROM settings WHERE key = 'alerts.state'`;
@@ -291,9 +308,10 @@ async function dailyReportFindings(now: number): Promise<Finding[]> {
   const starts = [activity?.first_report, activity?.first_attempt && beijingDate(activity.first_attempt)]
     .filter((date): date is string => !!date && isValidDate(date)).sort();
   const start = starts[0] ?? today;
-  // Bound new gap discovery, but never expire an already announced missing edition.
-  const dates = new Set(Object.keys(state).map(dailyDate).filter((date): date is string => !!date));
-  for (let date = addDays(today, -6); date <= today; date = addDays(date, 1)) {
+  // New gaps and announced editions alike are followed within the scan window.
+  const from = dailyScanFrom(now);
+  const dates = new Set(Object.keys(state).map(dailyDate).filter((date): date is string => !!date && date >= from));
+  for (let date = from; date <= today; date = addDays(date, 1)) {
     if (date >= start) dates.add(date);
   }
   const overdue = [...dates].filter(date => now >= beijingAt(date, EDITION_TIMES.daily).getTime() + 2 * 3600_000).sort();
@@ -334,7 +352,13 @@ export async function checkAlerts(now = Date.now()) {
     const date = dailyDate(key);
     if (date) {
       const [report] = await sql`SELECT 1 FROM reports WHERE kind = 'daily' AND key = ${date}`;
-      if (!report) continue;
+      if (!report && date >= dailyScanFrom(now)) continue;
+      if (!report) {
+        await sendAlert(`${date} 的日报没能补出，停止提醒`, [`读者看不到 ${date} 的日报；缺期从 ${beijingStamp(new Date(open.since))} 起，已超出七天的检查范围`]);
+        sent.push(`${key}:expired`);
+        delete state[key];
+        continue;
+      }
     }
     const msg = formatRecovery(open.title, new Date(open.since), now);
     await sendAlert(msg.title, msg.lines);

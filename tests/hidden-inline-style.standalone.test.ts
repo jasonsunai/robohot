@@ -35,3 +35,12 @@ test("a hidden placeholder still lets its noscript image through", () => {
   const body = readable(page(`<figure><img hidden src="/blank.gif"><noscript><img src="/real.jpg"></noscript><figcaption>Evidence chart</figcaption></figure>`), "https://example.com/article");
   assert.deepEqual(body?.images.map((image) => image.url), ["https://example.com/real.jpg"]);
 });
+
+test("SVG figure descriptions survive without duplicating visible captions or retaining drawing labels", () => {
+  const body = readable(page('<figure><svg aria-hidden="true" aria-label="Robot joint torque measured at 20 Nm"><text>INTERNAL_LABEL</text></svg><figcaption>Evidence chart</figcaption></figure>'), 'https://example.com/svg');
+  assert.ok(body);
+  assert.match(body.text, /Robot joint torque measured at 20 Nm/);
+  assert.doesNotMatch(body.html, /<svg|INTERNAL_LABEL/);
+  const duplicate = readable(page('<figure><svg aria-label="Evidence chart"></svg><figcaption>Evidence chart</figcaption></figure>'), 'https://example.com/svg');
+  assert.equal(duplicate!.text.match(/Evidence chart/g)?.length, 1);
+});

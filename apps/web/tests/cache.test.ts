@@ -93,7 +93,18 @@ test("HTML and navigation share freshness; cookies do not personalize public res
   assert.match(plain.headers.get("Cache-Control")!, /^public,/);
   assert.match(plain.headers.get("X-Accel-Expires")!, /^@\d+$/);
   assert.equal(signedIn.headers.get("Set-Cookie"), null);
-  assert.equal(await signedIn.text(), await plain.text());
+  const [plainData, signedInData] = await Promise.all([plain, signedIn].map(async (res) => {
+    const { value } = await UNSAFE_decodeViaTurboStream(res.body!, globalThis);
+    return value as Record<string, { data: { expiresAt: number; [key: string]: unknown } }>;
+  }));
+  const plainExpiry = plainData["routes/about"]!.data.expiresAt;
+  const signedInExpiry = signedInData["routes/about"]!.data.expiresAt;
+  assert.ok(Math.abs(plainExpiry - signedInExpiry) <= 1000);
+  assert.deepEqual(plainData.root, signedInData.root);
+  assert.deepEqual(
+    { ...plainData["routes/about"]!.data, expiresAt: 0 },
+    { ...signedInData["routes/about"]!.data, expiresAt: 0 },
+  );
   assert.ok(apiCookies.every((cookie) => !cookie));
 });
 
@@ -159,12 +170,11 @@ test("browser freshness shares the selected deadline, including slow sibling loa
   }
 });
 
-test("a shared cache may keep an item page longer than browsers", async () => {
+test("item pages do not retain bodies after selection changes", async () => {
   const res = await fetch(`${origin}/items/long-lived.data`);
   assert.equal(res.status, 200);
-  const cc = res.headers.get("Cache-Control")!;
-  assert.equal(Number(cc.match(/(?:^|,)\s*max-age=(\d+)/)![1]), 300);
-  assert.ok(Number(cc.match(/(?:^|,)\s*s-maxage=(\d+)/)![1]) > 300);
+  assert.match(res.headers.get("Cache-Control") ?? "", /no-store/);
+  assert.equal(res.headers.get("X-Accel-Expires"), "0");
   await res.text();
 });
 

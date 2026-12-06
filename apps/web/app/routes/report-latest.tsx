@@ -2,7 +2,7 @@ import { useLoaderData } from "react-router";
 import type { Route } from "./+types/report-latest";
 import type { ReportLatestPage } from "@aihot/contracts/site";
 import { REPORTS, subjectAfter, withSubject } from "@aihot/site";
-import { cachedPage, loadOr404 } from "../lib/api.server";
+import { apiOptional, cachedPage, loadOr404, uncachedPage } from "../lib/api.server";
 import { pageReuse } from "../lib/page-reuse";
 import { pageMeta, reportLd } from "../lib/seo";
 import { beijingDate } from "@aihot/contracts/time";
@@ -19,7 +19,11 @@ export const { clientLoader, shouldRevalidate } = pageReuse<typeof loader>();
 export async function loader({ request }: Route.LoaderArgs) {
   const kind = kindFromPath(new URL(request.url).pathname);
   const { index, report } = await loadOr404<ReportLatestPage>(`/api/site/reports/${kind}/latest-page`, { signal: request.signal });
-  return cachedPage(600, { kind, report, index, today: beijingDate(Date.now()) });
+  const value = { kind, report, index, today: beijingDate(Date.now()) };
+  if (process.env.ENGLISH_PUBLIC_ENABLED !== "true") return cachedPage(600, { ...value, englishReady: false });
+  const english = await apiOptional<ReportLatestPage>(`/api/site/reports/${kind}/latest-page?lang=en`, request.signal)
+    .catch((error: unknown) => { if (request.signal.aborted) throw error; return null; });
+  return uncachedPage({ ...value, englishReady: !!report && english?.report?.key === report.key });
 }
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
@@ -31,6 +35,7 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
     description,
     path: location.pathname,
     image: `/og/pages/${kind}.png`,
+    alternates: loaderData?.englishReady ? { zh: `/${kind}`, en: `/en/${kind}` } : undefined,
     // The latest issue, described at this page's own address (its canonical).
     jsonLd: report ? reportLd(report, location.pathname, report.lead?.leadParagraph ?? description) : undefined,
   }), feedLink(kind)];

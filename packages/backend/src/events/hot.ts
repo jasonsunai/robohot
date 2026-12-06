@@ -1,6 +1,7 @@
 // Hot ranking: attention over the last 48 hours from independent participants.
 // Each participant counts once per window (repeat collection does not add heat), decays with a
 // 24-hour half-life, and the source time (not collection time) places evidence in the window.
+import { enqueueHotStoryTranslations } from "../jobs/story-translation.ts";
 import { COMMUNITY_FEEDS } from "@aihot/site";
 import { sql, type Db } from "../db.ts";
 import { pickRepresentative, REPRESENTATIVE_COLUMNS, type RepresentativeIdentity } from "../publication/representative.ts";
@@ -87,8 +88,8 @@ interface SourceClock {
 }
 
 /** Scheduled sources and their last successful fetch (screenshot-reported and pushed sources cannot visibly fall behind). */
-export async function sourceClocks(): Promise<SourceClock[]> {
-  const rows = await sql<{ id: string; last_ok_at: Date | null; interval_minutes: number }[]>`
+export async function sourceClocks(db: Db = sql): Promise<SourceClock[]> {
+  const rows = await db<{ id: string; last_ok_at: Date | null; interval_minutes: number }[]>`
     SELECT id, last_ok_at, interval_minutes FROM sources WHERE enabled AND kind IN ('rss', 'web_list', 'json_list', 'x_search')`;
   return rows.map((r) => ({ id: r.id, lastOk: r.last_ok_at?.getTime() ?? null, graceMs: Math.max(r.interval_minutes * 3, 90) * 60_000 }));
 }
@@ -253,14 +254,18 @@ export async function computeHotRanking(at = new Date()): Promise<{ id: number; 
         .slice(0, 40).map(({ name, kind, tier }) => ({ name, kind, tier })),
     });
   }
-  const [row] = await sql<{ id: number }[]>`
-    INSERT INTO hot_rankings (computed_at, rule_version, entries, evidence, published)
-    VALUES (${at}, ${HOT_RULE_VERSION}, ${sql.json(entries as never)},
-            ${sql.json({ windowHours: WINDOW_HOURS, halfLifeHours: HALF_LIFE_HOURS, minParticipants: MIN_PARTICIPANTS, candidates: rows.length } as never)}, true)
-    RETURNING id`;
+  const row = await sql.begin(async tx => {
+    const [saved] = await tx<{ id: number }[]>`
+      INSERT INTO hot_rankings (computed_at, rule_version, entries, evidence, published)
+      VALUES (${at}, ${HOT_RULE_VERSION}, ${tx.json(entries as never)},
+              ${tx.json({ windowHours: WINDOW_HOURS, halfLifeHours: HALF_LIFE_HOURS, minParticipants: MIN_PARTICIPANTS, candidates: rows.length } as never)}, true)
+      RETURNING id`;
+    await enqueueHotStoryTranslations(tx);
+    return saved!;
+  });
   // Keep a bounded history of rankings.
   await sql`DELETE FROM hot_rankings WHERE computed_at < now() - interval '30 days'`;
-  return { id: row!.id, entries: entries.length };
+  return { id: row.id, entries: entries.length };
 }
 
 /**
@@ -307,13 +312,13 @@ export async function snapshotHeat(at = new Date()): Promise<{ stories: number; 
  * sources were all collecting before the first plotted hour's window began, so the line compares like
  * with like across the whole plot. No such participant: no line.
  */
-export async function heatSeries(storyId: number, now = new Date(), days = 7): Promise<Array<{ hour: Date; heat: number; participants: number }>> {
-  const hours = (await sql<{ hour: Date }[]>`
+export async function heatSeries(storyId: number, now = new Date(), days = 7, db: Db = sql): Promise<Array<{ hour: Date; heat: number; participants: number }>> {
+  const hours = (await db<{ hour: Date }[]>`
     SELECT hour FROM story_heat_hourly WHERE story_id = ${storyId} AND complete AND hour > ${new Date(now.getTime() - days * 86400_000)} AND hour <= ${now}
     ORDER BY hour`).map((h) => h.hour.getTime());
   if (!hours.length) return [];
   const since = hours[0]! - WINDOW_HOURS * 3600_000;
-  const rows = await sql<{ participant_key: string; observed_at: Date; source_since: Date }[]>`
+  const rows = await db<{ participant_key: string; observed_at: Date; source_since: Date }[]>`
     SELECT participant_key, observed_at, source_since FROM ${currentSignals()} cs
     WHERE story_id = ${storyId} AND observed_at > ${new Date(since)} AND observed_at <= ${now}`;
   const late = new Set(rows.filter((r) => r.source_since.getTime() > since).map((r) => r.participant_key));

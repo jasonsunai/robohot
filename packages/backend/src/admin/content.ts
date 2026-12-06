@@ -83,7 +83,7 @@ export async function correctPublicationDate(id: string, input: { version: numbe
     if (!plan.changed) return { articleId: id, revision: article.revision, status: "unchanged", publishedAt: input.publishedAt };
     // Everything except date/order and freshness metadata must be identical after projection.
     const [previous] = await tx<{ decision: unknown }[]>`SELECT to_jsonb(p)-ARRAY['published_at','timeline_at','sort_at','revision','updated_at'] AS decision FROM publications p WHERE article_id=${id}`;
-    await tx`UPDATE articles SET published_at=${new Date(plan.after.publishedAt)},published_at_claim=${new Date(plan.after.publishedAtClaim)},
+    await tx`UPDATE articles SET published_at=${new Date(plan.after.publishedAt)},published_at_claim=${new Date(plan.after.publishedAtClaim)}, publication_time=NULL,
       timeline_at=${new Date(plan.after.timelineAt)},updated_at=now() WHERE id=${id}`;
     if (previous) {
       await publishArticleTx(tx, id);

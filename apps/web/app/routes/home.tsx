@@ -1,13 +1,17 @@
+import { useLocale } from "../lib/use-locale";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/home";
 import type { TimelineResponse } from "@aihot/contracts/site";
-import { cachedPage, loadOr404 } from "../lib/api.server";
+import { apiExists, cachedPage, loadOr404, uncachedPage } from "../lib/api.server";
 import { pageReuse } from "../lib/page-reuse";
-import { filterParams, itemListLd, listPath, pageMeta, readFilters, siteLd } from "../lib/seo";
+import { filteredTitle, filterParams, itemListLd, listPath, pageMeta, readFilters, siteLd } from "../lib/seo";
 import type { Screen } from "../components/shell/screens";
 import { Timeline } from "../features/feed/Timeline";
 import { HotTopics } from "../features/feed/HotTopics";
 import { ActiveFilters, CategoryTabs, FeedBar, SearchField } from "../features/feed/Filters";
+
+import { loadParts } from "../site-modules";
+const HOME_INTROS = await loadParts((m) => m.homeIntro);
 
 export const handle: Screen = { tab: "featured", name: "精选" };
 export { pageHeaders as headers } from "../lib/api.server";
@@ -21,18 +25,29 @@ export async function loader({ request }: Route.LoaderArgs) {
   const filters = readFilters(url.searchParams);
   const upstream = new Headers();
   const data = await loadOr404<TimelineResponse>(listPath("/api/site/timeline", filterParams(filters)), { responseHeaders: upstream, signal: request.signal });
-  return cachedPage(60, { data, filters }, upstream);
+  const englishReady = process.env.ENGLISH_PUBLIC_ENABLED === "true" && await apiExists("/api/v1/selected/snapshot?lang=en&limit=1", request.signal)
+    .catch((error: unknown) => { if (request.signal.aborted) throw error; return false; });
+  const value = { data, filters, englishReady };
+  return process.env.ENGLISH_PUBLIC_ENABLED === "true" ? uncachedPage(value) : cachedPage(60, value, upstream);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
   const path = listPath("/", loaderData ? filterParams(loaderData.filters) : {});
   const titles = loaderData?.data.cards.map((c) => c.item.title) ?? [];
-  return pageMeta({ path, jsonLd: path === "/" ? [...siteLd(), itemListLd("/", "精选", titles)] : undefined });
+  return pageMeta({
+    path,
+    ...(path !== "/" ? { title: filteredTitle("机器人精选动态", loaderData?.filters), description: `${filteredTitle("机器人精选动态", loaderData?.filters)}，附中文摘要与原始出处。` } : {}),
+    // Empty filter results stay out of search until matching content exists.
+    noindex: path !== "/" && loaderData?.data.cards.length === 0,
+    alternates: path === "/" && loaderData?.englishReady ? { zh: "/", en: "/en" } : undefined,
+    jsonLd: path === "/" ? [...siteLd(), itemListLd("/", "精选", titles)] : undefined,
+  });
 }
 
 export default function Home() {
+  const { locale, english, text: copy, path: localPath, categoryLabel } = useLocale();
   const { data, filters } = useLoaderData<typeof loader>();
-  const title = filters.tag ? `#${filters.tag}` : "精选";
+  const title = filters.tag ? `#${filters.tag}` : copy("精选", "Featured");
   return (
     <div className="pb-6">
       {/* Phones: the bar (精选 | 全部, filter, search), the filter in use, today's hot topics, the feed. */}
@@ -46,6 +61,7 @@ export default function Home() {
         </div>
       </div>
 
+      {HOME_INTROS.map(({ name, part: Intro }) => <Intro key={name} />)}
       {data.hot && <HotTopics entries={data.hot} />}
 
       <Timeline initial={data} filters={data.filters} />

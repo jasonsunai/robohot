@@ -4,7 +4,11 @@ import type { PgBoss } from "pg-boss";
 import { ensureQueue, recordRun } from "@aihot/backend/jobs/queue";
 import { responder, serverModules, type Scheduled } from "@aihot/backend/modules";
 import { sweepUnprocessed } from "@aihot/backend/jobs/content";
-import { translatePending } from "@aihot/backend/editorial/translate";
+import { translateQuotes, translateQuotesEnglish } from "@aihot/backend/editorial/translate";
+import { config } from "@aihot/backend/config";
+import { sweepTranslationBodies, sweepTranslationCopy } from "@aihot/backend/jobs/translation";
+import { localizeStoriesScheduled } from "@aihot/backend/jobs/story-translation";
+import { localizeReportsScheduled } from "@aihot/backend/editorial/localize-report";
 import { adaptIntervals, scheduleDueSources } from "@aihot/backend/sources/collect";
 import { scheduleMpReconcile } from "@aihot/backend/sources/mp";
 import { dajialaConfigured } from "@aihot/backend/providers/dajiala";
@@ -21,11 +25,18 @@ import { backupConfigured, runBackup } from "@aihot/backend/operations/backup";
 import { sourceHealthWeekly } from "@aihot/backend/operations/reports";
 
 const collecting = process.env.COLLECT_ENABLED === "true";
+const englishEnabled = () => process.env.ENGLISH_PUBLIC_ENABLED === "true";
 
 const ENGINE_SCHEDULES: Scheduled[] = [
   { name: "content.sweep", cron: "*/5 * * * *", run: sweepUnprocessed },
   // Full-text translations of newly selected items (model calls; off with MODEL_CALLS_ENABLED=false).
-  { name: "content.translate", cron: "*/5 * * * *", run: () => translatePending() },
+  { name: "content.translate", cron: "*/15 * * * *", run: () => sweepTranslationBodies("zh") },
+  { name: "content.translate-en", cron: "*/15 * * * *", run: () => sweepTranslationBodies("en"), when: englishEnabled },
+  { name: "content.localize-en", cron: "*/15 * * * *", run: sweepTranslationCopy, when: englishEnabled },
+  { name: "content.translate-quotes", cron: "*/5 * * * *", run: () => translateQuotes(), when: () => config.modelCallsEnabled },
+  { name: "content.translate-quotes-en", cron: "*/5 * * * *", run: () => translateQuotesEnglish(), when: () => englishEnabled() && config.modelCallsEnabled },
+  { name: "stories.localize-en", cron: "*/5 * * * *", run: () => localizeStoriesScheduled(), when: englishEnabled },
+  { name: "reports.localize-en", cron: "*/5 * * * *", run: () => localizeReportsScheduled(), when: englishEnabled },
   { name: "hot.rank", cron: "*/5 * * * *", run: () => computeHotRanking() },
   { name: "hot.snapshot", cron: "2 * * * *", run: () => snapshotHeat() },
   { name: "stories.links", cron: "12 * * * *", run: linkRelatedStories },

@@ -15,20 +15,21 @@
 // reports merges into where it went, so its address keeps working. Discussion posts that found no
 // story get another look when a report founds a fact close to them (rematchSignals); history
 // (isHistorical) founds no event. Runs serially (queue concurrency 1).
+import { enqueueStoryTranslation } from "../jobs/story-translation.ts";
 import { modelFor } from "../editorial/models.ts";
 import { beijingDate } from "@aihot/contracts/time";
 import { sql, type Db, type Tx } from "../db.ts";
 import { newShortId, newUuid } from "../lib/ids.ts";
 import { chatJson } from "../providers/llm.ts";
-import { completeReceipt } from "../providers/receipts.ts";
+import { BudgetExceededError, completeReceipt } from "../providers/receipts.ts";
 import { embeddingsAvailable } from "../providers/embeddings.ts";
 import { isHistorical, STALE_ON_DISCOVERY_MS } from "../content/materials.ts";
 import { enqueue, QUEUES, shutdownSignal } from "../jobs/queue.ts";
 import { publishArticle, publishArticleTx } from "../publication/publish.ts";
-import { latestCompositeCondition } from "../publication/scope.ts";
+import { groupingEvidenceCondition, latestCompositeCondition } from "../publication/scope.ts";
 import { consolidate, liveStory, type Consolidation } from "./consolidate.ts";
 import { mergeStoryInto } from "./merge.ts";
-import { candidateViews, cosine32, recallFacts, recallSelectedBackground, relatedPosts, vectorsFor } from "./recall.ts";
+import { candidateViews, cosine32, RECALL_DAYS, recallFacts, recallSelectedBackground, relatedPosts, vectorsFor } from "./recall.ts";
 import {
   BATCH_SYSTEM, BATCH_PROMPT_VERSION, BatchSchema, PAIR_SYSTEM, PairSchema, RELATE_PROMPT_VERSION, SIGNAL_SYSTEM, SignalSchema, TIE_MIN_CONFIDENCE,
   batchUser, completeDecisions, firmlyTied, pairUser, reportText, sameOccurrence, signalTarget, storyForDevelopment, verdictsByFact,
@@ -50,6 +51,7 @@ interface ArticleRow {
   title: string;
   url: string;
   published_at: Date | null;
+  publication_time: string | null;
   discovered_at: Date;
   grouped_at: Date | null;
   body_text: string | null;
@@ -163,11 +165,15 @@ async function currentMembership(articleId: string): Promise<{ factId: number; s
  */
 export async function resetAutomatic(tx: Tx, articleId: string): Promise<number[]> {
   if (await manualDecision(tx, articleId)) return [];
+  const affected = await tx<{ story_id: number }[]>`
+    SELECT DISTINCT f.story_id FROM fact_articles fa JOIN facts f ON f.id = fa.fact_id
+    WHERE fa.article_id = ${articleId} AND NOT fa.manual AND f.story_id IS NOT NULL`;
   const left = await tx<{ story_id: number }[]>`
     SELECT DISTINCT f.story_id FROM fact_articles fa JOIN facts f ON f.id = fa.fact_id
     WHERE fa.article_id = ${articleId} AND NOT fa.manual AND fa.role IN ('primary', 'report') AND f.story_id IS NOT NULL`;
   await tx`DELETE FROM fact_articles WHERE article_id = ${articleId} AND NOT manual`;
   await tx`DELETE FROM story_signals WHERE article_id = ${articleId}`;
+  for (const row of affected) await enqueueStoryTranslation(tx, Number(row.story_id));
   return left.map((r) => Number(r.story_id));
 }
 
@@ -251,8 +257,8 @@ export async function groupArticle(articleId: string, opts: GroupOptions = {}): 
   } catch (error) {
     const receiptId = error && typeof error === 'object' && 'receiptId' in error && typeof error.receiptId === 'number' ? error.receiptId : null;
     // A late failed model call must not undo an editor's completed decision, or a fact already
-    // committed before an optional downstream operation failed. Shutdown leaves work pending.
-    await sql`UPDATE articles SET grouping_status = ${shutdownSignal.signal.aborted ? 'pending' : 'failed'},
+    // committed before an optional downstream operation failed. Shutdown and budget waits leave work pending.
+    await sql`UPDATE articles SET grouping_status = ${shutdownSignal.signal.aborted || error instanceof BudgetExceededError ? 'pending' : 'failed'},
       grouped_at = NULL, grouping_receipt_id = ${receiptId}, grouping_error = ${String(error).slice(0, 2000)}
       WHERE id = ${articleId} AND revision = ${revision} AND grouping_status <> 'complete' AND ${!(error instanceof GroupingSupersededError)}`;
     await publishArticle(articleId);
@@ -262,7 +268,7 @@ export async function groupArticle(articleId: string, opts: GroupOptions = {}): 
 
 async function decide(articleId: string, opts: GroupOptions, revision: number, recheckSelection: boolean): Promise<GroupResult> {
   const [a] = await sql<ArticleRow[]>`
-    SELECT a.id, a.revision, a.title, a.url, a.published_at, a.discovered_at, a.grouped_at, a.body_text, a.x_post, a.backfill,
+    SELECT a.id, a.revision, a.title, a.url, a.published_at, a.publication_time, a.discovered_at, a.grouped_at, a.body_text, a.x_post, a.backfill,
            s.id AS source_id, s.name AS source_name, s.signal_group_id, (s.tier = 'T1') AS first_party, s.participation_mode
     FROM articles a JOIN sources s ON s.id = a.source_id WHERE a.id = ${articleId}`;
   if (a && a.revision !== revision) throw new GroupingSupersededError("Grouping input changed before it was read");
@@ -319,7 +325,7 @@ async function decide(articleId: string, opts: GroupOptions, revision: number, r
   }
   const title = an.title_zh || a.title;
   const query: ReportView = {
-    title, source: a.source_name, firstParty: a.first_party, at: observedAt, summary: an.summary_zh,
+    title, source: a.source_name, firstParty: a.first_party, at: a.published_at, publicationTime: a.publication_time, summary: an.summary_zh,
     scope: composite ? "composite" : an.output?.scope === "single" ? "single" : "unknown",
     frame: frame ? { subject: frame.subject, action: frame.action, object: frame.object, occurredAt: frame.occurredAt } : null,
   };
@@ -362,6 +368,7 @@ async function decide(articleId: string, opts: GroupOptions, revision: number, r
       }
       await recordDecision(tx, articleId, null, null, "roundup", cands.map((c) => ({ id: c.factId, score: c.score, ...verdicts.get(c.factId) })), receiptId);
       await markGrouped(articleId, a.revision, selection, tx);
+      for (const storyId of new Set(cands.map(c => c.storyId))) await enqueueStoryTranslation(tx, storyId);
       if (receiptId !== null) await completeReceipt(tx, receiptId);
       return null;
     });
@@ -458,6 +465,7 @@ async function decide(articleId: string, opts: GroupOptions, revision: number, r
     await recordSignal(tx, story, articleId, source, "editorial", observedAt);
     await recordDecision(tx, articleId, fact, story, verdict, decisionCandidates, receipts[0] ?? null);
     await markGrouped(articleId, a.revision, selection, tx);
+    await enqueueStoryTranslation(tx, story);
     for (const id of receipts) await completeReceipt(tx, id);
     return { manual: null, factId: fact, storyId: story };
   });
@@ -508,7 +516,7 @@ const unattachedSignal = sql`
   s.participation_mode = 'hot_signal' AND a.processing_state = 'skipped'
   AND (NOT a.backfill OR a.discovered_at - a.published_at <= make_interval(secs => ${STALE_ON_DISCOVERY_MS / 1000}))
   AND NOT EXISTS (SELECT 1 FROM story_signals ss WHERE ss.article_id = a.id)
-  AND NOT EXISTS (SELECT 1 FROM grouping_decisions d WHERE d.article_id = a.id AND d.verdict <> 'signal-unmatched')
+  AND coalesce((SELECT d.verdict FROM grouping_decisions d WHERE d.article_id = a.id ORDER BY d.id DESC LIMIT 1), 'signal-unmatched') = 'signal-unmatched'
   AND NOT EXISTS (SELECT 1 FROM grouping_overrides o WHERE o.article_id = a.id)`;
 
 /**
@@ -564,6 +572,11 @@ async function groupSignal(a: ArticleRow, source: { id: string; signal_group_id:
       await lockCurrentRevision(tx, a.id, a.revision);
       const manual = await manualDecision(tx, a.id);
       if (!manual) {
+        // An unmatched recheck cannot disprove an old story outside the recall window.
+        await tx`DELETE FROM story_signals ss WHERE ss.article_id = ${a.id} AND (${target !== null} OR EXISTS (
+          SELECT 1 FROM facts f JOIN fact_articles fa ON fa.fact_id = f.id JOIN articles r ON r.id = fa.article_id
+          WHERE f.story_id = ss.story_id AND fa.role IN ('primary', 'report') AND ${groupingEvidenceCondition(sql`r.id`)}
+            AND r.discovered_at > now() - make_interval(days => ${RECALL_DAYS})))`;
         if (target) await recordSignal(tx, target.storyId, a.id, source, "signal", observedAt);
         await recordDecision(tx, a.id, target?.factId ?? null, target?.storyId ?? null, verdict, candidates, receiptId);
       }
@@ -590,7 +603,7 @@ async function groupSignal(a: ArticleRow, source: { id: string; signal_group_id:
   }
   const cands = await candidateViews(recalled);
   if (cands.length === 0) return { verdict: "signal-unmatched" };
-  const query: ReportView = { title: a.title, source: a.source_name, firstParty: false, at: observedAt, summary: a.body_text?.slice(0, 300) ?? null };
+  const query: ReportView = { title: a.title, source: a.source_name, firstParty: false, at: a.published_at, publicationTime: a.publication_time, summary: a.body_text?.slice(0, 300) ?? null };
   const { verdicts, receiptId } = await judgeSignal(a.id, query, cands);
   const target = signalTarget(cands, verdicts);
   return write(target, target ? "signal" : "signal-unmatched", asCandidates(verdicts), receiptId);

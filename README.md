@@ -1,21 +1,6 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
-    <img src="docs/assets/banner-light.png" alt="AIHOT：每个行业，都可以有自己的 AIHOT。很多条信源流进中间的精选，再分给法律、人力资源、金融等各个行业" width="100%">
-  </picture>
-</p>
-
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-176b75?style=flat-square" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/Node.js-24-176b75?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 24">
-  <img src="https://img.shields.io/badge/PostgreSQL-17-176b75?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 17">
-  <img src="https://img.shields.io/badge/Docker-Compose-176b75?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose">
-  <a href="https://aihot.news"><img src="https://img.shields.io/badge/%E7%BA%BF%E4%B8%8A%E5%8E%9F%E7%AB%99-aihot.news-202a30?style=flat-square" alt="线上原站 aihot.news"></a>
-</p>
-
-<p align="center">
-  <b>一个自己找热点、自己写日报的网站框架。</b><br>
-  把信源换成你的，把精选标准换成你的 KnowHow，它就是你的行业热点站。
+  <b>机器人行业资讯，精选热点与每日机器人日报。</b><br>
+  面向机器人研发者和准备入行的人，把分散的公司、产品、论文和行业报道整理成可回看、可分享、可订阅的结构化资讯。
 </p>
 
 <p align="center">
@@ -23,108 +8,109 @@
 </p>
 
 <p align="center">
-  <a href="#跑起来">跑起来</a> ·
-  <a href="docs/customize.md">改成你的行业</a> ·
-  <a href="#它是怎么工作的">它是怎么工作的</a> ·
-  <a href="#文档">文档</a> ·
-  <a href="https://github.com/KKKKhazix/AIHOT/discussions">社区交流</a>
+  <a href="https://robohot.news/">访问正式站</a> ·
+  <a href="https://robohot.news/daily">机器人日报</a> ·
+  <a href="https://robohot.news/hot">热点榜</a> ·
+  <a href="https://robohot.news/agent">Agent、RSS 与 API</a> ·
+  <a href="docs/deploy.md">自建部署</a>
 </p>
 
 <br>
 
-## 这是什么
+**RoboHot 是一个面向机器人研发者的中文机器人资讯网站。** 它把你关心的机器人公司、产品、论文和行业报道整理成精选资讯、热点事件和每日机器人日报。公开源码与机器人行业配置位于 GitHub。
 
-[AIHOT](https://aihot.news) 是我做的一个 AI 热点网站。它每天从一批信源里收资料，用大模型先筛一遍、再独立打两次分，挑出真正值得看的，写成中文标题和摘要；把不同来源说的同一件事聚成一个事件，按有多少人在说排出热点；每天早上出一份日报。
+[访问 RoboHot 正式站](https://robohot.news/) · [GitHub 开源仓库](https://github.com/jasonsunai/robohot) · [查看机器人日报](https://robohot.news/daily) · [热点榜](https://robohot.news/hot) · [Agent、RSS 与 API 接入](https://robohot.news/agent)
 
-这个仓库是它的引擎和框架：网站、后台、精选流程、聚簇和热度算法，**所有提示词的原文和入选门槛**，都在这里。
+## 核心摘要
 
-## 为什么开源
+RoboHot 的目标是把分散在机器人公司、研究机构和行业媒体中的公开信息，整理成一套可回看、可分享、可订阅的结构化资讯。网站通过精选、事件归组和趋势展示，帮助机器人研发者和产品从业者判断近期有哪些产品、模型、论文和合作值得继续阅读。
 
-这半年，很多做法律、做 HR、做金融、做贵金属的朋友问我，能不能也给他们的行业做一个。
+当前正式站提供在线精选、热点、主题、搜索和日报周报月报，并把相同事件的多篇报道组织到一起。网页之外，RSS、REST API 和 MCP 使用公开读取层提供机器可读的资讯，Agent 可以查询最新内容、搜索结果、事件与报告。
 
-我做不了。我不懂你们的行业，不知道哪些信源有用，也不知道什么样的消息，对你们来说才叫热点。
+RoboHot 的开源代码基于 AIHOT 框架，附带机器人行业配置和公开信源，适合做自己的机器人资讯站。在线正式站可以直接阅读，自建实例则需要独立配置数据库、模型、信源和部署环境。完整源码、README 与部署文档都在 [GitHub 仓库](https://github.com/jasonsunai/robohot)。
 
-但你们懂。
+## Key Points
 
-既然我没办法满足所有人，那就把火种交到大家自己手上。
+- **RoboHot 是什么。** 它是面向机器人行业的资讯精选、热点追踪与日报网站。
+- **适合谁看。** 适合机器人研发、产品从业者和准备进入行业、需要减少信息噪声的读者。
+- **如何阅读。** 访问正式站看精选与日报，通过热点和主题继续追踪同一事件与研究方向。
+- **如何接入。** 用 RSS 订阅，或用 MCP、REST API 把资讯接进 Agent、脚本和其他应用。
+- **如何自建。** GitHub 仓库提供机器人行业配置和部署源码，首次启动导入机器人信源，线上数据不会随仓库附带。
 
-## 说在前面
+## 为什么做 RoboHot
 
-- **我不是专业的开发者。** 我是设计师出身，半年前还看不太懂代码。这套代码是我和 AI 一起重写的，比以前干净了很多，但一定还有写得不好的地方。发现问题欢迎提 Issue，我不一定能很快回复，先说声抱歉。
-- **这是 AIHOT 的引擎。** 它和 AIHOT 线上跑的是同一份引擎代码，同步时直接从线上导出，不是精心打磨的通用框架。以后 AIHOT 的更新，我会尽量同步过来，但没法保证每一次都同步。模型榜、Codex 重置监控、主题页的大事记这些只对 AI 行业有意义的功能，以及 AIHOT 自己的运营工具，只留在 AIHOT 上。
-- **里面没有 AIHOT 的信源名单和运营数据。** 仓库带了 18 个公开的海外 AI 资讯源做示范，够你跑起来看效果；真正的信源，要换成你自己行业的。
-- **请不要用 AIHOT 的名字和 Logo。** 换上你自己的名字，它就是你的站。
+机器人行业的信息分散在多种渠道。公司官网会发布产品和合作，实验室会公开论文，团队会在 GitHub 更新项目，行业媒体会报道融资和商业化，研究者和公司也会在社交平台持续更新进展。同一条消息往往由多个来源先后转述。
 
-## 它是怎么工作的
+采集太多会制造噪声，只关注几家公司又会漏掉关键进展。RoboHot 将从公开来源收集、判断信息价值、归并同一事件和形成日报连成一条流程，并为入选资料准备中文标题、摘要和推荐理由。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/how-dark.png">
-  <img src="docs/assets/how-light.png" alt="六步：采集、预筛、两次评分、写作、聚簇、热点与成刊" width="100%">
-</picture>
+这个流程来自 [AIHOT 开源框架](https://github.com/KKKKhazix/AIHOT)。RoboHot 在此基础上整理了机器人行业分类、主题、企业和术语，以及适合机器人内容的录入、筛选和写作提示词，并提供网页阅读与 Agent 接入入口。
 
-一条资料从信源进来，先判重，再预筛；可能重要的独立打两次分，写好中文标题和摘要，和别的报道聚成事件，算进热度。X 帖子没有正文或只有链接时，保留原帖的链接和图片，不调用写作或翻译模型。分数过了门槛、又不是精选里已有新闻的重复，才进精选；日报按规则编出当天要闻，周报、月报再从日报里汇编。每一步的提示词都在 [`industry/prompts/`](industry/prompts/)，改标准不用改代码。详见 [精选与校准](docs/selection.md)。
+## RoboHot 的功能
 
-### 聚簇与热点
+### 精选机器人资讯
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cluster-dark.png">
-  <img src="docs/assets/cluster-light.png" alt="五个来源的报道聚成一个事件，事件进入当前热点榜" width="100%">
-</picture>
+网站支持按一手、模型、产品、行业、论文、教程和观点浏览。精选条目显示来源、时间、评分、摘要和推荐理由，摘要后面保留原文入口。关于同一事件的报道会归入同一个事件，减少把不同表述当成多个新进展。
 
-同一件事，官网发一篇、媒体转十篇、X 上吵一天，读者只需要看到一次。AIHOT 把它们聚成一个**事件**：先用标题摘要的向量（没配向量服务时比文字重合度）在最近两周里找候选，再让模型判断是同一件事、后续进展，还是两件事；拿不准的合并，写入前再让模型复核一遍（复核可以单独换一家模型，设 `GROUP_REVIEW_MODEL`）。
+来源框架覆盖 RSS、网页列表、JSON 接口、X、微信公众号和外部推送。GitHub 仓库为每种输入方式提供信源配置，并准备了机器人公司网站、实验室论文页和 GitHub 项目发布的采集适配。自动采集和模型调用需部署者在自己的环境中明确开启。
 
-**热度**按事件算，不按文章算：48 小时内，每个独立来源只算一次，24 小时减半。重复抓取不会多算，一家媒体发十篇也只算一次，所以排在前面的，是真正有很多人在说的事。
+### 机器人热点榜和事件追踪
 
-### 速度
+热点榜把过去 48 小时内讨论较多的事件排在一起，显示热度指数、趋势、参与者、报道来源和 24 小时热度曲线。事件本身有独立页面，可以回看报道时间线、近期进展、AI 综述与关联事件。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/perf-dark.png">
-  <img src="docs/assets/perf-light.png" alt="AIHOT 线上实测：页面中位数 10 毫秒，95% 在 50 毫秒内；接口中位数 6 毫秒，95% 在 12 毫秒内；文章页 95% 在 14 毫秒内" width="100%">
-</picture>
+热点围绕归组后的事件展示参与来源与热度变化，帮助读者观察同一件事是否得到更多公开来源跟进。事件归组和热度指数不能单独证明事实真伪，也不代表一项技术已经成熟。
 
-## 你会得到什么
+### 每日机器人日报、周报和月报
 
-| | |
-|---|---|
-| **六种信源** | RSS、网页列表、JSON 接口、X 账号、微信公众号，以及你自己脚本推送进来的内容。信源分三级（官方一手、官方账号与准官方、媒体与个人），各级入选门槛不同；抓取频率按产出自动调整 |
-| **精选** | 预筛，同一份评分标准独立打两次分，再按信源分级的门槛决定入选；同一条新闻只占一条，换个说法的重复不进。提示词和门槛全部公开，全部可以改；用你自己标注的样本在 SelectBench 里校准 |
-| **写作** | 中文标题、答案先行的摘要、推荐理由，外文全文翻译；分类、标签和新闻事实单独抽取；防止模型把原文没提到的公司写进标题 |
-| **聚簇** | 不同来源报道的同一件事聚成一个事件，后续进展挂在同一个事件下，事件页有综述；进展和报道时间线可一起切换“最新在前”或“最早在前”；人工改过的归属不会被覆盖 |
-| **热点** | 按事件算热度：独立来源越多越靠前，X 上的讨论也算进来；和 6 小时前比，涨得快的标上升，新出现的标“新” |
-| **日报、周报、月报** | 每天出日报（默认 08:00），按规则编出当天要闻：一件事一条，报过的事只在有新进展时跟进，不调模型。每周一出周报、每月 1 日出月报（默认 10:00、10:30），从日报里汇编，模型只写总述和栏目导读。几点出刊在 `site/site.ts` 的 `EDITION_TIMES` 里改 |
-| **主题与搜索** | 公司、方向、内容形态三类主题页；标题摘要搜索和全文相关搜索 |
-| **给 Agent 用** | RSS（精选、全部、全文、日报、周报、月报）、公开 API、MCP、Agent Markdown、`llms.txt`，同一份内容给人看也给 Agent 用 |
-| **后台** | 信源管理与试抓、内容诊断、精选评测、每一步单独换模型、付费服务的预算熔断、运行记录与告警 |
+日报每天北京时间 08:00 发布，把当天值得读的机器人动态整理成头条、看点、分类和往期目录；周报和月报从日报中汇编，适合按周或按月回顾。报告保留来源与原文链接，也支持复制分享摘要。
 
-## 看一眼
+### 主题搜索与中英文阅读
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/shots-dark.png">
-  <img src="docs/assets/shots-light.png" alt="首页的每日精选，关于页的信源河" width="100%">
-</picture>
+网站按公司与产品、技术方向和内容形态组织主题，并支持搜索、筛选与历史事件归档。中文站和 `/en` 英文站共享同一套公开内容规则；英文稿未就绪时不会用中文内容冒充英文。
 
-<p align="center"><sub>截图来自用示范信源跑起来的本地站，站名是默认的 MyHOT。</sub></p>
+### RSS、REST API 与 MCP
 
-## 跑起来
+正式站提供匿名只读的 RSS、REST API 和 MCP 入口。MCP 可用于让支持远程 MCP 的客户端查询最新资讯、搜索和报告等工具。需要长期同步时，可以先取精选快照，再获取新增、修改和撤选。
 
-想创建自己的独立站点，可以先点 [Use this template](https://github.com/KKKKhazix/AIHOT/generate)，再克隆你生成的仓库。想持续合并上游更新或贡献代码，建议先 Fork。下面的命令适合直接试用。
+### 手机和桌面阅读
 
-需要 [Docker](https://docs.docker.com/get-started/get-docker/)、[Node.js 24](https://nodejs.org/en/download)（运行 `init-env` 生成配置要用），和一个 OpenAI 兼容的模型 API Key（DeepSeek、千问、智谱都可以）。
+桌面端使用左侧导航和多列日报版面，手机端把导航收进标签栏，精选列表保持居中单列阅读。长报告也保留可扫描的标题、分类和目录。
 
-`init-env` 默认按 DeepSeek 配置。用千问、智谱等别家，照 `.env.example` 里的例子改 `.env` 的 `LLM_BASE_URL`、`LLM_MODEL` 和 `LLM_EXTRA_JSON`；用推理模型（先想再答）时，还要设 `LLM_REASONING_TOKENS` 给推理留出输出额度。
+## 如何使用 RoboHot
+
+### 阅读机器人资讯
+
+直接打开 [RoboHot 正式站](https://robohot.news/)，用精选和分类了解最近动态，在热点页追踪同一事件的多篇报道，或读当天日报。想定期收到更新，可以复制精选或日报的 RSS 地址，用支持 RSS 的阅读器订阅。
+
+### 把机器人资讯接入 Agent
+
+需要把机器人资讯接进 Agent 或自己的程序时，从 [Agent 接入页](https://robohot.news/agent)选择 MCP、RSS 或 REST API。正式站列出的公开接入为匿名只读，无需注册或 API Key。
+
+连接 MCP 后，可以要求 Agent 调用 `robohot_get_latest`，查看过去 24 小时重要的几条资讯，并附上 RoboHot 链接。开源实例部署后也会在 `/agent` 提供自身的接入地址。
+
+### 自建机器人资讯站
+
+公开仓库是 [github.com/jasonsunai/robohot](https://github.com/jasonsunai/robohot)，默认 `main` 分支包含可部署源码和机器人行业配置。它基于 AIHOT 的采集、精选、归组和发布框架，自建实例从空数据库开始，首次启动导入机器人信源。
+
+准备 Docker Compose、PostgreSQL 和 Node.js 24.22.1 以上环境，在 GitHub 仓库根目录执行：
 
 ```bash
-git clone https://github.com/KKKKhazix/AIHOT.git myhot
-cd myhot
-node scripts/init-env.ts --llm-key <你的模型 API Key>
+git clone https://github.com/jasonsunai/robohot.git robohot
+cd robohot
+node scripts/init-env.ts
 docker compose up -d --build
 ```
 
-打开 <http://localhost:3000>。后台在 `/admin`，管理员密码在 `.env` 的 `ADMIN_PASSWORD` 里。一两分钟后开始有内容，第一次导入的资料大约半小时处理完。
+打开 `http://localhost:3000` 查看网站，后台入口是 `/admin`。在后台检查示例信源，按需要用自己的机器人公司和研究机构替换，再配置兼容 OpenAI 接口的模型，设置 `COLLECT_ENABLED=true` 和 `MODEL_CALLS_ENABLED=true`。需要英文站时另设 `ENGLISH_PUBLIC_ENABLED=true`。这些安全阀只应在明确准备启用采集、模型调用或英文发布时打开。
 
-机器上没有 Node、服务器在中国大陆、要配域名和 HTTPS，或者不用 Docker、直接在 Linux、macOS 上跑（Windows 用 WSL2），见 [部署](docs/deploy.md)。
+部署文档要求至少 2 核、4 GB 内存，并建议为中国大陆服务器配置 npm 镜像、Docker 镜像源和可用的出网代理。公开部署前，需要设置自己的域名、联系方式和站点规则，确认每个信源的使用条件，并遵守站点现有的缓存与撤稿策略。源代码采用 MIT 许可证，AIHOT 的品牌和 Logo 不在授权范围内，第三方信源内容归各自权利方所有。
 
-站点跑起来后，打开 `/agent` 可以复制 MCP、RSS 或 API 的接入方式；只能读网页的 Agent 从 `/api/v1/agent` 开始；接口说明在 `/openapi-v1.json`。
+## RoboHot 的使用边界
+
+RoboHot 是一份聚合摘要和阅读索引，模型生成的摘要可以帮助快速筛选，具体技术细节仍应回到原始发布、论文或官方公告核实。热点表示公开来源的讨论分布，不替读者判断一项技术是否成熟。
+
+自建实例的自动采集和模型调用需要按部署说明配置并开启。启用后会产生模型费用，部分来源的采集也可能计费。付费请求受每分钟、每小时和每天的上限约束。建议先用少量信源试跑，核对采集结果、摘要和分类。
+
+下一步继续验证三件事：更多机器人公司和研究机构的公开来源能否稳定进入同一条资讯链，事件归组与长期主题追踪是否准确，网页、RSS、API、MCP 和英文出口是否始终遵循同一套公开与撤稿规则。把采集和写作做成可观察、可校准的流程，读者才能保留自己的判断。
 
 ## 把它改成你的行业
 
@@ -167,20 +153,15 @@ docker compose up -d --build
 
 ## 交流与贡献
 
-部署和使用问题到 [问答区](https://github.com/KKKKhazix/AIHOT/discussions/categories/q-a)，新想法到 [想法交流区](https://github.com/KKKKhazix/AIHOT/discussions/categories/ideas)，欢迎在 [作品展示区](https://github.com/KKKKhazix/AIHOT/discussions/categories/show-and-tell) 分享你做出的行业热点站。
-
-发现 Bug 或有明确的功能建议，可以 [提交 Issue](https://github.com/KKKKhazix/AIHOT/issues/new/choose)。准备改代码前，先看 [贡献说明](CONTRIBUTING.md)；安全漏洞请走 [私密报告入口](SECURITY.md)。
-
-## 最后
-
-AIHOT 曾经只是我无数个深夜里，一个很小、很小的念头。
-
-我不知道它会被改成什么样子，会走到多远的地方。但这可能就是开源最浪漫的地方。
-
-剩下的路，就交给你们了。
-
-<p align="right">—— 数字生命卡兹克</p>
+部署和使用问题、功能建议与内容纠错，可以到 [GitHub Issues](https://github.com/jasonsunai/robohot/issues) 提交。准备改代码前，先看 [贡献说明](CONTRIBUTING.md)；安全漏洞请走 [私密报告入口](SECURITY.md)。
 
 ## 许可
 
-代码使用 [MIT 许可证](LICENSE)。AIHOT 的名字和 Logo 不在许可范围内。字体有自己的许可，见 [NOTICE](NOTICE)。
+代码使用 [MIT 许可证](LICENSE)。AIHOT 的名字和 Logo 不在许可范围内，第三方信源内容归各自权利方所有。字体有自己的许可，见 [NOTICE](NOTICE)。
+
+## 参考资料
+
+- [RoboHot 正式站](https://robohot.news/)
+- [RoboHot GitHub 开源仓库](https://github.com/jasonsunai/robohot)
+- [部署文档](docs/deploy.md)
+- [AIHOT 开源资讯框架](https://github.com/KKKKhazix/AIHOT)

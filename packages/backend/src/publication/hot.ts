@@ -2,7 +2,7 @@
 // representative is still listed evidence of the story (regrouping or a withdrawal can undo it before
 // the next ranking); the web shows heat values, machine exits only ranks (stories.ts).
 import { HOT_FACE_LIMIT, type HotParticipant, type HotStripEntry } from "@aihot/contracts/site";
-import { sql } from "../db.ts";
+import { sql, type Db } from "../db.ts";
 import { storedHotRanking, tierRank, type HotEntry, type HotRanking } from "../events/hot.ts";
 import { cached, cachedByKey, SHARED_ONLY } from "../lib/cache.ts";
 import { proxiedImage, proxiedImageSet } from "../media/imgproxy.ts";
@@ -11,10 +11,11 @@ import { evidenceCondition, listedCondition } from "./scope.ts";
 import { storyTexts } from "./story-text.ts";
 
 // Concurrent reads are shared, nothing more: public words follow withdrawals and regrouping at once.
-const ranking = cached(queryLatestHotRanking, SHARED_ONLY);
+const ranking = cached(() => queryLatestHotRanking(), SHARED_ONLY);
 
-export function latestHotRanking(): Promise<HotRanking | null> {
-  return ranking.get();
+export function latestHotRanking(db: Db = sql): Promise<HotRanking | null> {
+  // A snapshot must keep every query on its reserved connection.
+  return db === sql ? ranking.get() : queryLatestHotRanking(db);
 }
 
 /** Search links follow the same current public evidence as every hot-ranking surface. */
@@ -23,12 +24,12 @@ export async function hotSearchLinks() {
   return (ranking?.entries ?? []).slice(0, 5).map(e => ({ rank: e.rank, title: e.title, to: `/story/${e.storyPublicId}` }));
 }
 
-async function queryLatestHotRanking(): Promise<HotRanking | null> {
-  const row = await storedHotRanking();
+async function queryLatestHotRanking(db: Db = sql): Promise<HotRanking | null> {
+  const row = await storedHotRanking(db);
   if (!row) return null;
   const now = new Date();
   const entries = row.entries;
-  const current = entries.length ? await sql<{ story_id: number; article_id: string; story_title: string; url: string; source_name: string; latest_at: Date }[]>`
+  const current = entries.length ? await db<{ story_id: number; article_id: string; story_title: string; url: string; source_name: string; latest_at: Date }[]>`
     SELECT DISTINCT ON (f.story_id, p.article_id) f.story_id, p.article_id, st.title AS story_title, p.url, s.name AS source_name,
       latest.at AS latest_at
     FROM facts f JOIN stories st ON st.id = f.story_id JOIN fact_articles fa ON fa.fact_id = f.id JOIN publications p ON p.article_id = fa.article_id

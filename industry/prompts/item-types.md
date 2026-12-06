@@ -1,0 +1,7 @@
+- `model_release`：机器人感知、动作、具身基础模型或相关世界模型的新模型、大版本更新
+- `product_launch`：机器人本体、关键零部件、软件工具、开发平台或重大功能更新
+- `tool_or_prompt`：机器人研发可直接复用的方法、代码、控制策略、工作流、Prompt、Skill 或技巧
+- `research_paper`：论文、研究或技术报告
+- `industry_event`：融资、收购、应用落地、订单、合作、监管、诉讼或人事
+- `opinion_analysis`：观点、行业判断、复盘或长访谈
+- `tutorial_explainer`：教程、科普、解读或评测

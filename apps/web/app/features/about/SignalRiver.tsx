@@ -1,3 +1,4 @@
+import { useLocale } from "../../lib/use-locale";
 // The about page's river. Every line is one of the site's real sources (hover names it). Lines run in
 // from the left, gather into bundles (many reports of one story), meet the 精选 gate that lets a few
 // bundles through, and the ones that pass turn teal and run into a small newspaper: the day's report.
@@ -290,6 +291,7 @@ export function SignalRiver({
   className?: string;
   children?: ReactNode;
 }) {
+  const { english, text: copy } = useLocale();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
@@ -482,7 +484,7 @@ export function SignalRiver({
       const p = L.paper;
       if (x >= p.x - 8 && x <= p.x + p.w + 8 && y >= p.y - 8 && y <= p.y + p.h + 8) {
         hover = { s: null, bundle: null, paper: true };
-        place(x, y, withSubject("日报"), EDITION.daily);
+        place(x, y, english ? "Daily edition" : withSubject("日报"), english ? "Published daily" : EDITION.daily);
         redraw();
         return;
       }
@@ -510,8 +512,8 @@ export function SignalRiver({
       } else {
         hover = { s: null, bundle: s.bundle, paper: false };
         if (x < L.gate) place(x, y, "同一件事", `${b.n} 个来源的报道合成一条`);
-        else if (b.kept) place(x, y, "进了精选", "有信息量，分数也够");
-        else place(x, y, "没进精选", "信息不够、重复或只是营销");
+        else if (b.kept) place(x, y, copy("进了精选", "Selected"), copy("有信息量，分数也够", "Informative and above the selection threshold"));
+        else place(x, y, copy("没进精选", "Filtered out"), copy("信息不够、重复或只是营销", "Low information, duplicates or promotion"));
       }
       redraw();
     };

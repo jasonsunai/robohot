@@ -1,0 +1,8 @@
+{
+  "name": "@aihot/umami",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./web": "./web.tsx"
+  }
+}

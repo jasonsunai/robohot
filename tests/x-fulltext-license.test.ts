@@ -60,7 +60,7 @@ async function fixture(options: {
     bodyText: options.bodyStatus === "none" ? null : main, bodyHtml: options.bodyStatus === "none" ? null : `<p>${main}</p>`,
     bodyStatus: options.bodyStatus ?? "ok", xPost, via: "fetch", publishedAt: new Date() });
   await sql`INSERT INTO analyses (article_id, input_revision, origin, relevance, category, title_zh, summary_zh, reason_zh, tags, score, selected)
-    VALUES (${id}, 1, 'rule', 'pass', 'ai-models', ${`标题-${key}`}, ${summary}, '推荐理由', ${[T, key]}, 90, true)`;
+    VALUES (${id}, 1, 'rule', 'pass', 'robo-models', ${`标题-${key}`}, ${summary}, '推荐理由', ${[T, key]}, 90, true)`;
   if (options.translation !== "missing") {
     await sql`INSERT INTO translations (article_id, revision, body_text, body_html, origin)
       VALUES (${id}, ${options.translation === "stale" ? 0 : 1}, ${zh}, ${`<p>${zh}</p>`}, 'source')`;
@@ -73,7 +73,7 @@ async function fixture(options: {
   await sql`INSERT INTO fact_articles (fact_id, article_id, role) VALUES (${savedFact!.id}, ${id}, 'report')`;
   await publishArticle(id, { releasedAt: new Date(Date.now() - 60_000) });
   const [publication] = await sql`SELECT body_mode, eligible FROM publications WHERE article_id = ${id}`;
-  assert.equal(publication!.body_mode, options.full && (!options.bodyStatus || options.bodyStatus === "ok") ? "full" : "summary");
+  assert.equal(publication!.body_mode, options.full && (!options.mode || options.mode === "editorial") && (!options.bodyStatus || options.bodyStatus === "ok") ? "full" : "summary");
   assert.equal(publication!.eligible, (!!summary || options.shape === "quote-only") && (!options.mode || options.mode === "editorial"));
   return { id, source, key, fact, story, url, summary, main, zh, quoted, quotedZh, media, markers: [main, zh, quoted, quotedZh, media] };
 }
@@ -136,11 +136,12 @@ async function feedItem(path: string, f: Fixture) {
   return item;
 }
 
-async function revoke(f: Fixture, patch: { site_fulltext?: boolean; syndicate_fulltext?: boolean }) {
+async function revoke(f: Fixture, patch: { site_fulltext?: boolean; syndicate_fulltext?: boolean }, republish = true) {
   const [source] = await sql<{ updated_at: Date }[]>`SELECT updated_at FROM sources WHERE id = ${f.source}`;
   await updateSource(f.source, { patch, version: source!.updated_at.toISOString(), reason: "本地许可测试" }, "test");
   const [queued] = await sql<{ value: { status: string } }[]>`SELECT value FROM settings WHERE key = ${`republish.source:${f.source}`}`;
   assert.equal(queued!.value.status, "queued");
+  if (!republish) return;
   await republishSource(f.source);
   const [updated] = await sql`SELECT participation_mode FROM sources WHERE id = ${f.source}`;
   assert.equal(updated!.participation_mode, "editorial");
@@ -168,7 +169,14 @@ test("R04: revoking only site fulltext keeps editorial summaries after republish
   const f = await fixture({ full: true });
   assert.ok((await get(`/api/site/items/${f.id}/original`)).body.includes(f.main));
   assert.ok((await feedItem("/feed/full.xml", f)).includes(f.zh));
-  await revoke(f, { site_fulltext: false });
+  await revoke(f, { site_fulltext: false }, false);
+  await summaryDetail(f);
+  await summaryMarkdown(f);
+  await summaryLists(f);
+  const immediateFeed = await feedItem("/feed/full.xml", f);
+  noContent(immediateFeed, f);
+  assert.ok(!immediateFeed.includes("content:encoded"));
+  await republishSource(f.source);
   await summaryDetail(f);
   await summaryMarkdown(f);
   await summaryLists(f);
@@ -179,7 +187,11 @@ test("R04: revoking only site fulltext keeps editorial summaries after republish
 
 test("R05: revoking only syndication preserves licensed site reading and Markdown", async () => {
   const f = await fixture({ full: true });
-  await revoke(f, { syndicate_fulltext: false });
+  await revoke(f, { syndicate_fulltext: false }, false);
+  const immediateFeed = await feedItem("/feed/full.xml", f);
+  noContent(immediateFeed, f);
+  assert.ok(!immediateFeed.includes("content:encoded"));
+  await republishSource(f.source);
   assert.ok((await get(`/api/site/items/${f.id}`)).body.includes(f.zh));
   assert.ok((await get(`/api/site/items/${f.id}/original`)).body.includes(f.main));
   assert.ok((await get(`/items/${f.id}/markdown`, 200, /text\/markdown/)).body.includes(f.main));

@@ -2,16 +2,18 @@
 // duplicate checks, pause/resume and manual collection. Every change is audited.
 import { z } from "zod";
 import { SOURCE_DEFAULTS } from "@aihot/site";
-import type { AdminSource, AdminSourceCreated, AdminSourceDetail, AdminSourcePreview, AdminSourceRow, AdminSources, BeforeJson } from "@aihot/contracts/admin";
+import { MAX_SOURCE_INTERVAL_MINUTES, type AdminSource, type AdminSourceCreated, type AdminSourceDetail, type AdminSourcePreview, type AdminSourceRow, type AdminSources, type BeforeJson } from "@aihot/contracts/admin";
 import { audit, auditHistory, Conflict } from "../audit.ts";
 import { groupingReset } from "../content/provenance.ts";
 import { sql, type Db } from "../db.ts";
 import { enqueue, QUEUES } from "../jobs/queue.ts";
 import { republishKey } from "../jobs/publication.ts";
+import { revokeEnglishSourceSeats } from "../publication/english-ledger.ts";
 import { normalizeUrl } from "../lib/url.ts";
 import { serverModules } from "../modules.ts";
 import { fetchJsonList } from "../sources/json-list.ts";
 import { fetchRss } from "../sources/rss.ts";
+import { sourceIntervalMinutes } from "../sources/interval.ts";
 import { assertSupportedConfig } from "../sources/config-keys.ts";
 import { admitListing } from "../sources/filters.ts";
 import type { SourceRow } from "../sources/types.ts";
@@ -95,11 +97,15 @@ export async function previewSource(draft: Pick<SourceRow, "id" | "kind" | "conf
   };
 }
 
+const sourceIntervalInput = z.number().int().min(1);
+const ordinarySourceInterval = sourceIntervalInput.max(MAX_SOURCE_INTERVAL_MINUTES);
+const editableSourceInterval = sourceIntervalInput.max(Math.max(MAX_SOURCE_INTERVAL_MINUTES, SOURCE_DEFAULTS.companyMpIntervalMinutes));
+
 const EDITABLE = z
   .object({
     name: z.string().min(1).max(200),
     enabled: z.boolean(),
-    interval_minutes: z.number().int().min(1).max(1440),
+    interval_minutes: editableSourceInterval,
     tier: z.enum(["T1", "T1_5", "T2", "EXCLUDE_MP"]),
     participation_mode: z.enum(["editorial", "hot_signal", "isolated"]),
     signal_group_id: z.string().max(120).nullable(),
@@ -134,6 +140,13 @@ export async function updateSource(id: string, input: { patch: unknown; version:
       const dup = moved ? await findDuplicateSource(String(before.kind), patch.config, id, tx) : null;
       if (dup) throw new Conflict(`与已有信源重复：${dup.name}（${dup.id}）`);
     }
+    const requestedInterval = patch.interval_minutes ?? Math.min(Number(before.interval_minutes), MAX_SOURCE_INTERVAL_MINUTES);
+    const config = patch.config ?? before.config as Record<string, unknown>;
+    const effectiveInterval = adminSourceInterval(String(before.kind), config, requestedInterval);
+    if (effectiveInterval !== Number(before.interval_minutes) || patch.interval_minutes !== undefined) patch.interval_minutes = effectiveInterval;
+    const checkedAt = String((before.cursor as Record<string, unknown> | null)?.lastCheckedAt ?? "");
+    const intervalNext = before.kind === "mp_account" && patch.interval_minutes !== undefined && Number.isFinite(Date.parse(checkedAt))
+      ? new Date(Date.parse(checkedAt) + patch.interval_minutes * 60_000) : null;
     const keys = Object.keys(patch) as Array<keyof typeof patch>;
     if (!keys.length) return before;
     const values = Object.fromEntries(keys.map((k) => [k, k === "config" ? tx.json(patch.config as never) : patch[k]]));
@@ -142,8 +155,11 @@ export async function updateSource(id: string, input: { patch: unknown; version:
     if (patch.enabled === true && !before.enabled) for (const h of kindHooks(String(before.kind))) await h.resumed?.(id, tx);
     const [after] = await tx`UPDATE sources SET ${tx(values as never, ...(keys as string[]))}, updated_at = now(),
       health = CASE WHEN ${patch.enabled ?? null}::boolean IS FALSE THEN 'paused' WHEN ${patch.enabled ?? null}::boolean IS TRUE AND health = 'paused' THEN 'unknown' ELSE health END,
-      next_fetch_at = CASE WHEN ${patch.enabled ?? null}::boolean IS TRUE THEN now() ELSE next_fetch_at END
+      next_fetch_at = CASE WHEN ${intervalNext}::timestamptz IS NOT NULL THEN ${intervalNext}::timestamptz WHEN ${patch.enabled ?? null}::boolean IS TRUE THEN now() ELSE next_fetch_at END
       WHERE id = ${id} RETURNING *`;
+    const removedFromEditorial = before.participation_mode === "editorial"
+      && patch.participation_mode !== undefined && patch.participation_mode !== "editorial";
+    if (removedFromEditorial) await revokeEnglishSourceSeats(tx, id);
     if (before.participation_mode !== "editorial" && patch.participation_mode === "editorial") {
       // A heat-only decision cannot admit the first editorial judgement to selection. Previously
       // judged revisions remain reusable; this mode edit still does not buy analysis for old material.
@@ -175,7 +191,7 @@ const CreateSchema = z
     config: z.record(z.string(), z.unknown()),
     tier: z.enum(["T1", "T1_5", "T2", "EXCLUDE_MP"]).default("T2"),
     participation_mode: z.enum(["editorial", "hot_signal", "isolated"]).default("editorial"),
-    interval_minutes: z.number().int().min(1).max(1440).default(30),
+    interval_minutes: editableSourceInterval.default(30),
     first_party: z.boolean().default(false),
     tags: z.array(z.string()).default([]),
     site_fulltext: z.boolean().default(SOURCE_DEFAULTS.siteFulltext),
@@ -206,9 +222,15 @@ export async function findDuplicateSource(kind: string, config: Record<string, u
   return rows.find((r) => r.id !== exceptId && sourceIdentity(r.kind, r.config) === identity) ?? null;
 }
 
+function adminSourceInterval(kind: string, config: Record<string, unknown>, minutes: number): number {
+  if (kind !== "mp_account" || config.publisherRole !== "company") ordinarySourceInterval.parse(minutes);
+  return sourceIntervalMinutes(kind, config, minutes);
+}
+
 export async function createSource(input: unknown, actor: string): Promise<BeforeJson<AdminSourceCreated>> {
   const s = CreateSchema.parse(input);
   s.first_party = s.tier === "T1";
+  s.interval_minutes = adminSourceInterval(s.kind, s.config, s.interval_minutes);
   assertSupportedConfig(s.kind, s.config);
   return sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext('admin-source-identity'))`;

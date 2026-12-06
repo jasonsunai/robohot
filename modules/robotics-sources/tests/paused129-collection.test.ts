@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { closeDb, sql } from "@aihot/backend/db";
+import { stopBoss } from "@aihot/backend/jobs/queue";
+import { collectConnector } from "../backend/collect.ts";
+import type { Candidate } from "@aihot/backend/sources/types";
+after(async()=>{await stopBoss();await closeDb();});
+for(const id of ["bearrobotics","aimagicrobot","brainco","lightwheel","spirit-ai","haribit"]) test(`${id}: injected collection obeys pause/valve, bounds backfill, deduplicates and preserves failed cursor`,async()=>{
+ let hits=0;
+ const archive:Candidate[]=Array.from({length:12},(_,i)=>({title:`Local fixture ${i}`,url:`https://example.org/${id}/${i}`,publishedAt:new Date(Date.now()-(i+10)*86400000)}));
+ const read=async()=>{hits++;return [archive[0]!,...archive];};
+ await sql`INSERT INTO sources(id,name,kind,config,tier,participation_mode,enabled) VALUES(${id},${id},'external','{}','T1','isolated',false)`;
+ process.env.COLLECT_ENABLED='false';assert.equal((await collectConnector(id,read)).status,'disabled');assert.equal(hits,0);
+ process.env.COLLECT_ENABLED='true';assert.equal((await collectConnector(id,read)).status,'paused');assert.equal(hits,0);
+ await sql`UPDATE sources SET enabled=true WHERE id=${id}`;
+ assert.equal((await collectConnector(id,async()=>{throw new Error('local fixture failure');})).status,'failed');
+ assert.equal((await sql`SELECT cursor FROM sources WHERE id=${id}`)[0]!.cursor,null);
+ assert.equal((await collectConnector(id,read)).created,8);
+ const [state]=await sql`SELECT cursor FROM sources WHERE id=${id}`;
+ assert.equal((await collectConnector(id,read)).created,0);
+ assert.equal((await sql`SELECT count(*)::int AS n FROM articles WHERE source_id=${id} AND backfill_reason='first-import'`)[0]!.n,8);
+ assert.equal((await collectConnector(id,async()=>{throw new Error('local fixture failure');})).status,'failed');
+ assert.deepEqual((await sql`SELECT cursor FROM sources WHERE id=${id}`)[0]!.cursor,state!.cursor);
+});

@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS calibration_prompt_versions (id uuid PRIMARY KEY, stage text NOT NULL, name text NOT NULL, bundle jsonb NOT NULL, base_hashes jsonb NOT NULL, hash text NOT NULL, system text NOT NULL, created_by text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());

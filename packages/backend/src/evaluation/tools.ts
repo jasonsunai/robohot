@@ -12,7 +12,12 @@ export function positiveInt(value: string, name: string): number {
 
 /** --models as given (`default` or the site's presets), else the model the step uses now. */
 export async function evalModels(list: string | undefined, step: string): Promise<string[]> {
-  const models = list ? list.split(",").map((model) => model.trim()).filter(Boolean) : [await modelFor(step)];
+  const models = list
+    ? list
+        .split(",")
+        .map((model) => model.trim())
+        .filter(Boolean)
+    : [await modelFor(step)];
   if (!models.length) throw new Error("--models did not name any models");
   for (const model of models) if (!MODELS[model]) throw new Error(`unknown model ${model}`);
   return models;
@@ -22,12 +27,14 @@ export async function evalModels(list: string | undefined, step: string): Promis
 export async function pmap<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
-  await Promise.all(Array.from({ length: limit }, async () => {
-    while (next < items.length) {
-      const index = next++;
-      out[index] = await fn(items[index]!);
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: limit }, async () => {
+      while (next < items.length) {
+        const index = next++;
+        out[index] = await fn(items[index]!);
+      }
+    }),
+  );
   return out;
 }
 
@@ -50,6 +57,10 @@ export async function usageFor(receiptIds: number[]) {
 
 /** A user-supplied split may contain path separators; report names must stay inside .data/eval. */
 export function safeReportNamePart(value: string): string {
-  const safe = value.trim().replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+  const safe = value
+    .trim()
+    .replace(/[^A-Za-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
   return safe || "all";
 }

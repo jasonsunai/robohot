@@ -1,3 +1,4 @@
+import { loadParts } from "../../site-modules";
 import { SITE } from "@aihot/site";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -10,6 +11,7 @@ import { bj, money } from "../../features/admin/format";
 import { KIND_LABEL, MODE_LABEL, VISIBILITY_LABEL } from "../../features/admin/labels";
 import { AdminPage, Badge, Button, Card, Empty, Field, Input, Json, KV, ReasonDialog, Select, Textarea } from "../../features/admin/ui";
 
+const contentActions = await loadParts(m => m.admin?.contentActions);
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   return adminGet<AdminContentChain>(request, `/api/admin/content/${encodeURIComponent(params.id)}`);
@@ -82,6 +84,7 @@ export default function ContentItem({ loaderData }: Route.ComponentProps) {
       }
       actions={
         <>
+          {contentActions.map(({ name, part: Action }) => <Action key={name} id={a.id} revision={a.revision} />)}
           <Button onClick={() => setDialog("visibility")}>公开范围</Button>
           {p && <Button onClick={() => setDialog("seo")}>{p.indexable ? "取消收录" : "标记收录"}</Button>}
           <Button onClick={openOverride}>人工修正</Button>

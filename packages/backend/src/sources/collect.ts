@@ -1,10 +1,11 @@
 // Collection run for one source: fetch listing → filter → store material → enqueue processing.
 // A failed fetch never advances the success cursor; the source's health reflects consecutive failures.
 import { sql, type Db } from "../db.ts";
-import { identityKeyFor, STALE_ON_DISCOVERY_MS, upsertMaterial } from "../content/materials.ts";
+import { fillScheduledPublications, identityKeyFor, STALE_ON_DISCOVERY_MS, upsertMaterial } from "../content/materials.ts";
 import { identityKeyForUrl } from "../lib/url.ts";
 import { sha256 } from "../lib/ids.ts";
 import { enqueue, QUEUES, shutdownSignal } from "../jobs/queue.ts";
+import { runOwner } from "../jobs/runs.ts";
 import { queueProcessing } from "../jobs/content.ts";
 import { BudgetExceededError, completeReceipt } from "../providers/receipts.ts";
 import { fetchRss } from "./rss.ts";
@@ -80,24 +81,27 @@ async function store(sourceId: string, candidates: CollectionCandidate[], backfi
 async function recordFetch(db: Db, sourceId: string, runId: number, run: { found: number; created: number; detail: object | null } & ({ cursor: Record<string, unknown> } | { error: string; budget: boolean })): Promise<void> {
   const detail = run.detail ? db.json(run.detail as never) : null;
   if ("cursor" in run) {
+    const changed = await db`UPDATE fetch_runs SET status = 'ok', finished_at = now(), found_count = ${run.found}, new_count = ${run.created},
+      detail = coalesce(detail, '{}'::jsonb) || coalesce(${detail}::jsonb, '{}'::jsonb) WHERE id = ${runId} AND status = 'running'`;
+    if (!changed.count) return;
     await db`
       UPDATE sources SET last_fetch_at = now(), last_ok_at = now(), fail_count = 0, last_error = NULL,
-        health = 'ok', cursor = ${db.json(run.cursor as never)}, updated_at = now(),
+        health = CASE WHEN enabled THEN 'ok' ELSE 'paused' END, cursor = ${db.json(run.cursor as never)}, updated_at = now(),
         next_fetch_at = now() + make_interval(mins => interval_minutes)
       WHERE id = ${sourceId}`;
-    await db`UPDATE fetch_runs SET status = 'ok', finished_at = now(), found_count = ${run.found}, new_count = ${run.created}, detail = ${detail} WHERE id = ${runId}`;
     return;
   }
+  const changed = await db`UPDATE fetch_runs SET status = 'failed', finished_at = now(), found_count = ${run.found}, new_count = ${run.created},
+    error = ${run.error}, detail = coalesce(detail, '{}'::jsonb) || coalesce(${detail}::jsonb, '{}'::jsonb) WHERE id = ${runId} AND status = 'running'`;
+  if (!changed.count) return;
   await db`
     UPDATE sources SET last_fetch_at = now(),
       fail_count = CASE WHEN ${run.budget} THEN fail_count ELSE fail_count + 1 END,
       last_error = ${run.error},
-      health = CASE WHEN ${run.budget} THEN health WHEN fail_count + 1 >= 5 THEN 'failing' ELSE 'degraded' END,
+      health = CASE WHEN NOT enabled THEN 'paused' WHEN ${run.budget} THEN health WHEN fail_count + 1 >= 5 THEN 'failing' ELSE 'degraded' END,
       next_fetch_at = now() + make_interval(mins => CASE WHEN ${run.budget} THEN 15 ELSE LEAST(interval_minutes * (fail_count + 2), 360) END),
       updated_at = now()
     WHERE id = ${sourceId}`;
-  await db`UPDATE fetch_runs SET status = 'failed', finished_at = now(), found_count = ${run.found}, new_count = ${run.created},
-              error = ${run.error}, detail = ${detail} WHERE id = ${runId}`;
 }
 
 export async function collectSource(sourceId: string, opts: { force?: boolean } = {}): Promise<CollectResult> {
@@ -109,7 +113,7 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
     return { sourceId, status: "skipped", found: 0, created: 0, revised: 0 };
   }
 
-  const [run] = await sql<{ id: number }[]>`INSERT INTO fetch_runs (source_id) VALUES (${sourceId}) RETURNING id`;
+  const [run] = await sql<{ id: number }[]>`INSERT INTO fetch_runs (source_id, detail) VALUES (${sourceId}, ${sql.json({ owner: await runOwner() })}) RETURNING id`;
   const firstImport = !source.cursor?.initializedAt;
   let created = 0;
   let revised = 0;
@@ -161,7 +165,7 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
     }
     candidates = [...unique.values()];
     // Listing dates marked unreliable are dropped before archive admission; the detail page's rule decides.
-    if (d?.publishedAtAuthoritative === true) for (const c of candidates) c.publishedAt = null;
+    if (d?.publishedAtAuthoritative === true) for (const c of candidates) { c.publishedAt = null; c.publicationTime = null; }
     // Admission of old archive entries and detail recovery both need the same stored identities.
     // A later date correction must still reach material that was already admitted without a date.
     const known = d || (!firstImport && source.kind !== "x_search")
@@ -220,10 +224,16 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
           c.bodyText = got.body.text;
           c.bodyStatus = "ok";
           if (!c.media?.length) c.media = got.body.images;
-          if (!d.publishedAtAuthoritative && !c.publishedAt && got.body.publishedAt) c.publishedAt = got.body.publishedAt;
+          if (!d.publishedAtAuthoritative && !c.publishedAt && got.body.publishedAt) {
+            c.publishedAt = got.body.publishedAt;
+            c.publicationTime = got.body.publicationTime ?? null;
+          }
         }
         // A date-only listing value gives way to the detail page's time on the same day.
-        if (got.publishedAt && (!c.publishedAt || Math.abs(got.publishedAt.getTime() - c.publishedAt.getTime()) < DAY_MS)) c.publishedAt = got.publishedAt;
+        if (got.publishedAt && (!c.publishedAt || Math.abs(got.publishedAt.getTime() - c.publishedAt.getTime()) < DAY_MS)) {
+          c.publishedAt = got.publishedAt;
+          c.publicationTime = got.publicationTime;
+        }
       } catch (error) {
         if (shutdownSignal.signal.aborted) throw error;
         detailPending += 1;
@@ -240,6 +250,7 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
     } else delete nextCursor.detailRules;
 
     ({ created, revised } = await store(sourceId, candidates, firstImport ? "first-import" : null));
+    for (const id of await fillScheduledPublications(sourceId)) await queueProcessing(id);
 
     if (firstImport) nextCursor.initializedAt = new Date().toISOString();
     nextCursor.lastOkAt = new Date().toISOString();
@@ -249,9 +260,13 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
     });
     return { sourceId, status: "ok", found, created, revised };
   } catch (error) {
-    if (shutdownSignal.signal.aborted) throw error;
+    if (shutdownSignal.signal.aborted) {
+      await sql`UPDATE fetch_runs SET status = 'skipped', finished_at = now(), found_count = ${found}, new_count = ${created},
+        error = 'worker stopped before collection completed' WHERE id = ${run!.id} AND status = 'running'`;
+      throw error;
+    }
     const message = String(error instanceof Error ? error.message : error).slice(0, 1000);
-    await recordFetch(sql, sourceId, run!.id, { found, created, detail: null, error: message, budget: error instanceof BudgetExceededError });
+    await sql.begin(tx => recordFetch(tx, sourceId, run!.id, { found, created, detail: null, error: message, budget: error instanceof BudgetExceededError }));
     return { sourceId, status: "failed", found, created, revised, error: message };
   }
 }
@@ -277,8 +292,9 @@ function coveredTo(m: SourceRow): bigint {
  * One search for a shard of X accounts (planXShards). Each post goes to the source whose handle wrote
  * it, and every account keeps its own fetch run, health and cursor. The oldest watermark bounds the
  * search, so no account misses a post (the others only see posts they already have again); afterwards
- * every account is covered up to the newest post the search saw, and the stretches still unread are
- * kept in each account's cursor, so they survive a change of shards.
+ * each account's watermark moves to its own newest post the search saw (another account's would hide
+ * its late posts and, read on its own, the posts below it), and the stretches still unread are kept on
+ * one account of the shard, so they survive a change of shards without every later shard buying them.
  */
 export async function collectXShard(key: string, sourceIds: string[]): Promise<{ key: string; status: "ok" | "failed" | "skipped"; accounts: number; found: number; created: number; error?: string }> {
   const members = (
@@ -287,52 +303,69 @@ export async function collectXShard(key: string, sourceIds: string[]): Promise<{
       FROM sources WHERE id IN ${sql(sourceIds)} ORDER BY id`
   ).filter((m) => m.enabled && shardHandle(m));
   if (members.length === 0) return { key, status: "skipped", accounts: 0, found: 0, created: 0 };
+  const owner = await runOwner();
   const runs = new Map((await sql<{ id: number; source_id: string }[]>`
-    INSERT INTO fetch_runs ${sql(members.map(m => ({ source_id: m.id })), "source_id")} RETURNING id, source_id`
+    INSERT INTO fetch_runs ${sql(members.map(m => ({ source_id: m.id, detail: sql.json({ owner }) })), "source_id", "detail")} RETURNING id, source_id`
   ).map(r => [r.source_id, r.id]));
   let found = 0;
   let created = 0;
   try {
     const since = members.map(coveredTo).reduce((a, b) => (b < a ? b : a));
-    const backlog: XBacklog[] = [];
-    const stretches = new Set<string>();
-    for (const m of members) {
-      for (const b of (Array.isArray(m.cursor?.xBacklog) ? m.cursor.xBacklog : []) as XBacklog[]) {
-        if (!stretches.has(`${b.query} ${b.next}`)) backlog.push(b);
-        stretches.add(`${b.query} ${b.next}`);
-      }
-    }
+    // readXSearch keeps one copy per query and gives up stretches left over for days.
+    const backlog: XBacklog[] = members.flatMap((m) => (Array.isArray(m.cursor?.xBacklog) ? m.cursor.xBacklog as XBacklog[] : []));
     const read = await readXSearch(shardQuery(members.map((m) => shardHandle(m)!), members.map(selfThreadHandle).filter((h): h is string => h !== null)), { lastId: String(since), backlog, subject: `x-shard:${key}` });
     const detail = { shard: key, accounts: members.length, pages: read.pages, truncated: read.truncated, backlog: read.backlog.length, backlogPages: read.backlogPages, dropped: read.dropped };
-    const counts = new Map<string, { found: number; created: number }>();
+    const counts = new Map<string, { found: number; created: number; newest: string }>();
     for (const m of members) {
       const handle = shardHandle(m)!.toLowerCase();
       const mine = read.tweets.filter((t) => t.user.screen_name.toLowerCase() === handle);
       const stored = await store(m.id, admitListing(mine.map(tweetToCandidate), m), null);
       found += mine.length;
       created += stored.created;
-      counts.set(m.id, { found: mine.length, created: stored.created });
+      const newest = mine.reduce((a, t) => (BigInt(t.id_str) > BigInt(a) ? t.id_str : a), String(m.cursor!.lastTweetId));
+      counts.set(m.id, { found: mine.length, created: stored.created, newest });
+    }
+    // A stretch left over before a regrouping still names accounts now in other shards, which hold no copy
+    // of it and whose coverage has moved on: their posts go to them from here.
+    const here = new Set(members.map((m) => shardHandle(m)!.toLowerCase()));
+    const strays = read.tweets.filter((t) => !here.has(t.user.screen_name.toLowerCase()));
+    if (strays.length) {
+      const owners = await sql<SourceRow[]>`
+        SELECT id, name, kind, config, tier, participation_mode, first_party, interval_minutes, enabled, cursor, fail_count
+        FROM sources WHERE enabled AND ${sharded()}`;
+      for (const owner of owners) {
+        const handle = shardHandle(owner)?.toLowerCase();
+        const mine = strays.filter((t) => t.user.screen_name.toLowerCase() === handle);
+        if (mine.length) created += (await store(owner.id, admitListing(mine.map(tweetToCandidate), owner), null)).created;
+      }
     }
     // Only a fully stored search advances coverage. A failed write can replay every paid page;
-    // material already committed is idempotent, and no member is left half-finished.
+    // material already committed is idempotent, and no member is left half-finished. The unread stretch
+    // is written once, on the shard's first account: on every member it travelled with them when shards
+    // were regrouped, and each shard then bought its own copy of the same pages.
+    const keeper = members[0]!.id;
     await sql.begin(async tx => {
       for (const m of members) {
-        const own = String(m.cursor!.lastTweetId);
-        const cursor: Record<string, unknown> = { ...m.cursor, lastTweetId: read.lastId && BigInt(read.lastId) > BigInt(own) ? read.lastId : own, lastOkAt: new Date().toISOString() };
-        if (read.backlog.length) cursor.xBacklog = read.backlog;
+        const { newest, ...count } = counts.get(m.id)!;
+        const cursor: Record<string, unknown> = { ...m.cursor, lastTweetId: newest, lastOkAt: new Date().toISOString() };
+        if (read.backlog.length && m.id === keeper) cursor.xBacklog = read.backlog;
         else delete cursor.xBacklog;
-        await recordFetch(tx, m.id, runs.get(m.id)!, { ...counts.get(m.id)!, detail, cursor });
+        await recordFetch(tx, m.id, runs.get(m.id)!, { ...count, detail, cursor });
       }
       for (const receiptId of read.receiptIds) await completeReceipt(tx, receiptId);
     });
     return { key, status: "ok", accounts: members.length, found, created };
   } catch (error) {
-    if (shutdownSignal.signal.aborted) throw error;
+    if (shutdownSignal.signal.aborted) {
+      await sql`UPDATE fetch_runs SET status = 'skipped', finished_at = now(), error = 'worker stopped before collection completed'
+        WHERE id IN ${sql([...runs.values()])} AND status = 'running'`;
+      throw error;
+    }
     const message = String(error instanceof Error ? error.message : error).slice(0, 1000);
     const budget = error instanceof BudgetExceededError;
-    for (const m of members) {
-      await recordFetch(sql, m.id, runs.get(m.id)!, { found: 0, created: 0, detail: { shard: key, accounts: members.length }, error: message, budget });
-    }
+    await sql.begin(async tx => {
+      for (const m of members) await recordFetch(tx, m.id, runs.get(m.id)!, { found: 0, created: 0, detail: { shard: key, accounts: members.length }, error: message, budget });
+    });
     return { key, status: "failed", accounts: members.length, found, created, error: message };
   }
 }

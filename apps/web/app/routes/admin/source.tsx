@@ -1,8 +1,8 @@
-import { SITE } from "@aihot/site";
+import { SITE, SOURCE_DEFAULTS } from "@aihot/site";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { Route } from "./+types/source";
-import type { AdminSource, AdminSourceDetail, AdminSourcePreview } from "@aihot/contracts/admin";
+import { MAX_SOURCE_INTERVAL_MINUTES, type AdminSource, type AdminSourceDetail, type AdminSourcePreview } from "@aihot/contracts/admin";
 import { adminGet } from "../../lib/admin.server";
 import { useAdminAction } from "../../features/admin/action";
 import { bj, duration, num } from "../../features/admin/format";
@@ -158,8 +158,8 @@ export default function SourceDetail({ loaderData }: Route.ComponentProps) {
               <Field label="名称">
                 <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
               </Field>
-              <Field label="采集间隔（分钟）">
-                <Input type="number" min={1} max={1440} value={draft.interval_minutes} onChange={(e) => setDraft({ ...draft, interval_minutes: Number(e.target.value) })} />
+              <Field label="采集间隔（分钟）" hint={`公司公众号固定每周一次（${SOURCE_DEFAULTS.companyMpIntervalMinutes}分钟）`}>
+                <Input type="number" min={1} max={Math.max(MAX_SOURCE_INTERVAL_MINUTES, s.interval_minutes)} value={draft.interval_minutes} onChange={(e) => setDraft({ ...draft, interval_minutes: Number(e.target.value) })} />
               </Field>
               <Field label="参与方式" hint="氛围只作热点讨论证据，不单独成为内容">
                 <Select value={draft.participation_mode} onChange={(e) => setDraft({ ...draft, participation_mode: e.target.value })}>

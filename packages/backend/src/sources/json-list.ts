@@ -1,8 +1,9 @@
 // JSON sources: plain JSON APIs, JSON embedded in HTML (script tags, window variables).
 import { credential } from "../config.ts";
+import { textToHtml } from "../content/sanitize.ts";
 import { fetchListing } from "./listing-fetch.ts";
 import { collapseWhitespace, stripTags } from "../lib/text.ts";
-import { parseLooseDate } from "./dates.ts";
+import { parseLooseDate, sourcePublicationTime } from "./dates.ts";
 import { FetchError, type Candidate, type SourceRow } from "./types.ts";
 
 export function getPath(obj: unknown, path: string): unknown {
@@ -40,9 +41,6 @@ export function renderTemplate(template: string, item: unknown): string | null {
   return missing ? null : out;
 }
 
-/** "2026-09-30 17:43:58": a date and time without a zone, which Date.parse would read in the server's zone. */
-const ZONELESS_TIME = /^\d{4}-\d{1,2}-\d{1,2}[ T]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
-
 function toDate(v: unknown, unit: string | undefined, utcOffset: string | undefined): Date | null {
   if (v === null || v === undefined || v === "") return null;
   // JSON can hold a value nothing converts ({"toString": null}, or a list of one): it is no date, and the
@@ -63,10 +61,7 @@ function toDate(v: unknown, unit: string | undefined, utcOffset: string | undefi
     const d = m ? new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00Z`) : null;
     return d && Number.isFinite(d.getTime()) && d.toISOString().startsWith(`${m![1]}-${m![2]}-${m![3]}`) ? d : null;
   }
-  // A time without a zone is in the source's offset, as list pages read it; any other text as Date.parse reads it.
-  if (ZONELESS_TIME.test(text)) return parseLooseDate(text, utcOffset);
-  const t = Date.parse(text);
-  return Number.isFinite(t) ? new Date(t) : null;
+  return parseLooseDate(text, utcOffset);
 }
 
 function findKey(obj: unknown, key: string, depth = 0): unknown {
@@ -82,7 +77,26 @@ function findKey(obj: unknown, key: string, depth = 0): unknown {
   return undefined;
 }
 
-function embeddedJson(html: string, source: SourceRow): unknown {
+/** End of a JSON literal, including nested arrays and brackets in strings. */
+function literalEnd(text: string, start: number): number {
+  let depth = 0, quoted = false, escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') quoted = false;
+    } else if (ch === '"') quoted = true;
+    else if (ch === "{" || ch === "[") depth++;
+    else if (ch === "}" || ch === "]") {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return -1;
+}
+
+export function embeddedJson(html: string, source: Pick<SourceRow, "config">): unknown {
   const mode = source.config.mode;
   if (mode === "html_window_var") {
     const name = String(source.config.windowVar);
@@ -129,13 +143,10 @@ function embeddedJson(html: string, source: SourceRow): unknown {
     if (flight) {
       try {
         const decoded = JSON.parse(`"${flight[1]}"`) as string;
-        const idx = decoded.indexOf(`"${key}"`);
-        if (idx >= 0) {
-          const objStart = decoded.lastIndexOf("{", idx);
-          const parsed = JSON.parse(decoded.slice(objStart, decoded.indexOf("]", idx) + 1) + "}");
-          const found = findKey(parsed, key);
-          if (found) return { [key]: found };
-        }
+        const at = new RegExp(`"${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"\\s*:\\s*\\[`).exec(decoded);
+        const start = at ? at.index + at[0].length - 1 : -1;
+        const end = start < 0 ? -1 : literalEnd(decoded, start);
+        if (end > 0) return { [key]: JSON.parse(decoded.slice(start, end)) };
       } catch {
         // keep scanning
       }
@@ -182,15 +193,25 @@ export async function fetchJsonList(source: SourceRow): Promise<Candidate[]> {
     if (!title || !url) continue;
     const externalId = c.externalIdPath ? getPath(item, c.externalIdPath) : null;
     const summary = firstString(item, c.summaryPaths);
-    const summaryIsBody = c.summaryIsBody === true && !!summary;
+    const bodyText = c.summaryIsBody === true && summary ? stripTags(summary) : null;
+    const dateValue = getPath(item, c.publishedAtPath);
+    const publishedAt = toDate(dateValue, c.publishedAtUnit, c.publishedAtUtcOffset);
+    const rawDate = typeof dateValue === "string" || typeof dateValue === "number" ? String(dateValue) : null;
+    const publicationTime = publishedAt && (c.publishedAtUnit === "epoch_ms" || c.publishedAtUnit === "epoch_s")
+      ? publishedAt.toISOString()
+      : publishedAt && c.publishedAtUnit === "yyyymmdd" && rawDate && /^\d{8}$/.test(rawDate)
+        ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
+        : sourcePublicationTime(rawDate, publishedAt, c.publishedAtUtcOffset);
     out.push({
       url,
       title: collapseWhitespace(stripTags(title)),
       author: firstString(item, c.authorPaths),
-      publishedAt: toDate(getPath(item, c.publishedAtPath), c.publishedAtUnit, c.publishedAtUtcOffset),
+      publishedAt,
+      publicationTime,
       excerpt: summary ? collapseWhitespace(stripTags(summary)).slice(0, 2000) : null,
-      bodyText: summaryIsBody ? stripTags(summary!) : null,
-      bodyStatus: summaryIsBody ? "ok" : "pending",
+      bodyText,
+      ...(bodyText ? { bodyHtml: textToHtml(bodyText) } : {}),
+      bodyStatus: bodyText ? "ok" : "pending",
       raw: { externalId: externalId ?? null },
     });
   }

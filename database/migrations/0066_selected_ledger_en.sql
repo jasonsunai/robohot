@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS selected_ledger_en (seq bigint PRIMARY KEY, article_id text NOT NULL, op text NOT NULL CHECK (op IN ('upsert', 'remove')), changed_at timestamptz NOT NULL DEFAULT now(), visible_at timestamptz NOT NULL DEFAULT now(), payload jsonb);

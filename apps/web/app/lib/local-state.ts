@@ -325,7 +325,7 @@ export function clearRecentSearches() {
 
 // the page the reader was on (feedback records where a problem was seen)
 const LAST_PAGE_KEY = "aihot:last-page";
-const NOT_A_PLACE = /^\/(feedback|more)(\/|$)|^\/admin(\/|$)/;
+const NOT_A_PLACE = /^\/(?:en\/)?(?:feedback|more|admin)(\/|$)/;
 
 /** Called on every in-site navigation: remembers the latest real page, never feedback, "更多" or the admin. */
 export function rememberPage(path: string) {

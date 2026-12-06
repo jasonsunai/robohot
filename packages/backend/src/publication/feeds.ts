@@ -2,19 +2,22 @@
 // publication time (none when it is unknown). Summary feeds never carry content:encoded; full feeds
 // inline bodies only for sources that explicitly allow redistribution. Titles come from the site's
 // name and categories.
-import { feedCategoryLabel, PUBLIC_API_CATEGORY_KEYS, toPublicApiCategory, type PublicApiCategoryKey } from "@aihot/contracts/taxonomy";
+import { feedCategoryLabel, feedCategoryLabelEn, PUBLIC_API_CATEGORY_KEYS, toPublicApiCategory, type PublicApiCategoryKey } from "@aihot/contracts/taxonomy";
 import { EDITION_WHEN, FEED_COPY, REPORTS, SITE, subjectAfter } from "@aihot/site";
 import { config } from "../config.ts";
 import { sql } from "../db.ts";
 import { escapeXml } from "../lib/text.ts";
 import { proxyBodyImages } from "../media/imgproxy.ts";
-import { feedIssues, type FeedIssue, type ReportKind } from "./reports.ts";
+import { feedIssues, listEnglishReports, loadEnglishReportDetail, type FeedIssue, type ReportKind } from "./reports.ts";
 import { textToHtml } from "../content/sanitize.ts";
+import { xArticleBody } from "../content/posts.ts";
 import type { FeedNotice } from "../modules.ts";
 import { publicCategoryCondition, exportTranslation, xView, type ItemRow } from "./items.ts";
 import { publicSourceName } from "./rules.ts";
 import { listedCondition, seatedCondition } from "./scope.ts";
 import { dailyUrl, itemUrl, periodUrl, siteUrl } from "./links.ts";
+import { englishItemStates, englishText } from "./localizations.ts";
+import { loadEnglishItemDetail } from "./detail-en.ts";
 
 interface FeedMeta {
   id: string;
@@ -73,14 +76,14 @@ function noticeXml(n: FeedNotice): string {
     </item>`;
 }
 
-function channel(meta: { title: string; description: string; homePath: string; selfPath: string; ttl: number }, items: string[]): string {
+function channel(meta: { title: string; description: string; homePath: string; selfPath: string; ttl: number }, items: string[], language = "zh-CN"): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
     <title>${escapeXml(meta.title)}</title>
     <link>${escapeXml(siteUrl(meta.homePath))}</link>
     <description>${escapeXml(meta.description)}</description>
-    <language>zh-CN</language>
+    <language>${language}</language>
     <atom:link href="${escapeXml(siteUrl(meta.selfPath))}" rel="self" type="application/rss+xml" />
     <ttl>${meta.ttl}</ttl>
     <generator>${escapeXml(`${SITE.name} (${siteUrl("/agent")})`)}</generator>
@@ -91,8 +94,9 @@ ${items.join("\n")}
 }
 
 type FeedRow = Pick<ItemRow, "id" | "title" | "summary" | "url" | "category" | "published_at" | "source_name"> &
-  Partial<Pick<ItemRow, "channel" | "x_post" | "zh_text" | "quoted_zh" | "language"> & {
-    syndicate: boolean; body_text: string | null; body_html: string | null; tr_html: string | null; tr_complete: boolean | null;
+  Partial<Pick<ItemRow, "channel" | "x_post" | "x_article" | "zh_text" | "quoted_zh" | "language"> & {
+    syndicate: boolean; current_site_fulltext: boolean; current_syndicate_fulltext: boolean;
+    body_text: string | null; body_html: string | null; tr_html: string | null; tr_complete: boolean | null;
   }>;
 
 /** Readers keep feed items for days: body images in full RSS are signed for a week, not a day. */
@@ -107,7 +111,9 @@ function fullContent(r: FeedRow, aihot: string): string | null {
   let html: string | null = null;
   const x = r.channel === "x" ? xView({ x_post: r.x_post ?? null, zh_text: r.zh_text ?? null, quoted_zh: r.quoted_zh ?? null }) : null;
   if (x) {
-    html = textToHtml(x.translation ?? x.text);
+    html = r.x_article?.text
+      ? exportTranslation({ language: r.language, body_text: r.x_article.text, tr_html: r.tr_html, tr_complete: r.tr_complete }) ?? xArticleBody(x.text, r.x_article)
+      : textToHtml(x.translation ?? x.text);
     if (x.quoted?.text) {
       html += `<blockquote><p>引用 @${escapeXml(x.quoted.handle)}：</p>${textToHtml(x.quoted.translation ?? x.quoted.text)}${x.quoted.url ? `<p><a href="${escapeXml(x.quoted.url)}">${escapeXml(x.quoted.url)}</a></p>` : ""}</blockquote>`;
     }
@@ -132,7 +138,7 @@ function itemXml(r: FeedRow, includeContent: boolean): string {
   const publicCategory = toPublicApiCategory(r.category);
   const category = publicCategory ? `\n      <category>${escapeXml(feedCategoryLabel(publicCategory))}</category>` : "";
   let content = "";
-  if (includeContent && r.syndicate) {
+  if (includeContent && r.syndicate && r.current_site_fulltext && r.current_syndicate_fulltext) {
     const html = fullContent(r, aihot);
     if (html) content = `\n      <content:encoded>${cdata(html)}</content:encoded>`;
   }
@@ -167,7 +173,8 @@ export async function itemFeed(kind: ItemFeedKind, category: PublicApiCategoryKe
       ORDER BY coalesce(p.published_at, p.discovered_at) DESC, p.article_id DESC LIMIT 50
     )
     SELECT p.article_id AS id, p.title, p.summary, p.url, p.category, p.published_at, s.name AS source_name
-      ${includeContent ? sql`, p.channel, p.syndicate, a.language, a.x_post,
+      ${includeContent ? sql`, p.channel, p.syndicate, s.site_fulltext AS current_site_fulltext,
+        s.syndicate_fulltext AS current_syndicate_fulltext, a.language, a.x_post, a.x_article,
         CASE WHEN p.channel = 'x' THEN tr.body_text END AS zh_text, qt.text_zh AS quoted_zh,
         left(a.body_text, 400) AS body_text, a.body_html, tr.body_html AS tr_html, tr.complete AS tr_complete` : sql``}
     FROM page JOIN publications p ON p.article_id = page.article_id JOIN sources s ON s.id = p.source_id
@@ -193,6 +200,78 @@ export async function itemFeed(kind: ItemFeedKind, category: PublicApiCategoryKe
   const first = notice?.(meta.selfPath);
   if (first) items.unshift(noticeXml(first));
   return channel(meta, items);
+}
+
+/** English selected RSS is always live: withdrawal and licence changes must not survive a shared cache. */
+export async function englishItemFeed(full = false, category: PublicApiCategoryKey | null = null, now = new Date(), mode: "selected" | "all" = "selected"): Promise<string> {
+  const scope = mode === "all"
+    ? sql`${listedCondition(now)} AND coalesce(p.published_at, p.discovered_at) > ${new Date(now.getTime() - 7 * 86400_000)}
+        AND coalesce(p.published_at, p.discovered_at) <= ${now}`
+    : sql`${seatedCondition(now)} ${publicCategoryCondition(category)}
+        ${category ? sql`AND coalesce(p.published_at, p.discovered_at) >= ${new Date(now.getTime() - 7 * 86400_000)}` : sql``}`;
+  type Candidate = {
+    id: string; url: string; published_at: Date | null; sort_at: Date;
+    source_name: string; syndicate: boolean; current_syndicate_fulltext: boolean; category: string | null;
+    x_post: { media?: Array<{ kind?: string; url?: string; alt?: string | null }> } | null;
+  };
+  const entries: string[] = [];
+  let cursor: Pick<Candidate, "sort_at" | "id"> | null = null;
+  while (entries.length < 50) {
+    const candidates: Candidate[] = await sql<Candidate[]>`
+      SELECT p.article_id AS id, p.url, p.published_at, coalesce(p.published_at, p.discovered_at) AS sort_at,
+        s.name AS source_name, p.syndicate, s.syndicate_fulltext AS current_syndicate_fulltext, p.category, a.x_post
+      FROM publications p JOIN sources s ON s.id = p.source_id JOIN articles a ON a.id = p.article_id
+      WHERE ${scope} ${cursor ? sql`AND (coalesce(p.published_at, p.discovered_at), p.article_id) < (${cursor.sort_at}, ${cursor.id})` : sql``}
+      ORDER BY coalesce(p.published_at, p.discovered_at) DESC, p.article_id DESC LIMIT 200`;
+    if (!candidates.length) break;
+    const states = await englishItemStates(candidates.map((row) => row.id), now);
+    for (const row of candidates) {
+      if (entries.length >= 50) break;
+      const state = states.get(row.id);
+      if (state?.status !== "ready") continue;
+      const url = siteUrl(`/en/items/${row.id}`);
+      const description = `<p>${escapeXml(state.copy.summary ?? "")}</p>\n<p><a href="${escapeXml(row.url)}">Read at source</a></p>\n<p>via ${escapeXml(SITE.name)} · <a href="${url}">${url}</a></p>`;
+      let content = "";
+      if (full && row.syndicate && row.current_syndicate_fulltext) {
+        const detail = await loadEnglishItemDetail(row.id, false, now, FEED_IMAGE_SECONDS);
+        if (!detail) continue;
+        let html = detail.body?.html ?? "";
+        if (detail.x?.quoted?.text) {
+          const quote = detail.x.quoted;
+          html += `<blockquote><p>Quoted @${escapeXml(quote.handle)}:</p>${textToHtml(quote.text)}${quote.url ? `<p><a href="${escapeXml(quote.url)}">${escapeXml(quote.url)}</a></p>` : ""}</blockquote>`;
+        }
+        if (detail.x) for (const media of row.x_post?.media ?? []) {
+          if (!/^https?:\/\//i.test(media.url ?? "")) continue;
+          html += media.kind === "video"
+            ? `<p><a href="${escapeXml(media.url!)}">Video</a></p>`
+            : proxyBodyImages(`<p><img src="${escapeXml(media.url!)}" alt="${escapeXml(media.alt && englishText(media.alt) ? media.alt : "Post image")}"></p>`, true, FEED_IMAGE_SECONDS);
+        }
+        if (html) content = `\n      <content:encoded>${cdata(`${html}<p>Read more at <a href="${url}">${url}</a></p>`)}</content:encoded>`;
+      }
+      const publicCategory = toPublicApiCategory(row.category);
+      const categoryTag = publicCategory ? `\n        <category>${escapeXml(feedCategoryLabelEn(publicCategory))}</category>` : "";
+      entries.push(`    <item>
+        <title>${cdata(state.copy.title)}</title>
+        <link>${url}</link>
+        <description>${cdata(description)}</description>${content}${categoryTag}
+        <guid isPermaLink="false">${escapeXml(row.id)}</guid>
+        ${row.published_at ? `<pubDate>${rfc822(row.published_at)}</pubDate>` : ""}
+        <author>${escapeXml(AUTHOR)} (${escapeXml(publicSourceName(row.source_name))})</author>
+      </item>`);
+    }
+    cursor = candidates.at(-1)!;
+    if (candidates.length < 200) break;
+  }
+  const suffix = category ? `/category/${category}.xml` : ".xml";
+  const selfPath = mode === "all" ? "/en/feed/all.xml" : full ? `/en/feed/full${suffix}` : `/en/feed${suffix}`;
+  const label = category ? ` · ${feedCategoryLabelEn(category)}` : "";
+  return channel({
+    title: `${SITE.name} — ${mode === "all" ? "All updates" : `Featured${label}${full ? " full text" : ""}`}`,
+    description: mode === "all" ? "All public robotics updates in English, with summaries and original source links." : full
+      ? "Featured robotics news in English. Full text appears only when redistribution is permitted."
+      : "Selected robotics news in English, with summaries and links to original sources.",
+    homePath: mode === "all" ? "/en/all" : "/en", selfPath, ttl: 30,
+  }, entries, "en");
 }
 
 const ISSUE_NAME: Record<ReportKind, string> = { daily: "日报", weekly: "周报", monthly: "月报" };
@@ -224,6 +303,34 @@ export async function reportFeed(kind: ReportKind, notice?: NoticeFor): Promise<
   const first = notice?.(meta.selfPath);
   if (first) items.unshift(noticeXml(first));
   return channel(meta, items);
+}
+
+/** English issue RSS rechecks every frozen issue and citation at read time. */
+export async function englishReportFeed(kind: ReportKind): Promise<string> {
+  const names = { daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
+  const entries: string[] = [];
+  for (const row of await listEnglishReports(kind, ISSUES_KEPT[kind])) {
+    const report = await loadEnglishReportDetail(kind, row.key);
+    if (!report) continue;
+    const url = siteUrl(`/en/${kind}/${report.key}`);
+    const sections = report.sections.map((section) => `<p><strong>${escapeXml(section.label)}</strong></p><ul>${section.items
+      .filter((item) => item.available)
+      .map((item) => `<li>${item.sourceUrl ? `<a href="${escapeXml(item.sourceUrl)}">${escapeXml(item.title)}</a>` : escapeXml(item.title)}</li>`).join("")}</ul>`);
+    const description = [`<p>${escapeXml(report.lead?.leadParagraph ?? report.overview ?? "")}</p>`, ...sections].join("\n");
+    entries.push(`    <item>
+      <title>${cdata(report.title)}</title>
+      <link>${url}</link>
+      <description>${cdata(description)}</description>
+      <pubDate>${rfc822(new Date(report.generatedAt))}</pubDate>
+      <guid isPermaLink="false">${kind}-${escapeXml(report.key)}</guid>
+      <author>${escapeXml(AUTHOR)} (${escapeXml(SITE.name)})</author>
+    </item>`);
+  }
+  return channel({
+    title: `${SITE.name} ${names[kind]}`,
+    description: `RoboHot ${names[kind].toLowerCase()} robotics editions in English.`,
+    homePath: `/en/${kind}`, selfPath: `/en/feed/${kind}.xml`, ttl: kind === "daily" ? 30 : 180,
+  }, entries, "en");
 }
 
 export function isFeedCategory(v: string): v is PublicApiCategoryKey {

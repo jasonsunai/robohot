@@ -29,7 +29,7 @@ export const CAPABILITIES = {
   digest: { label: "事件综述", env: "DIGEST_MODEL", default: DEFAULTS.digest ?? "default", purposes: ["story_digest"] },
   // Dailies are computed by rule; report_lead and report_daily remain for their older receipts.
   report: { label: "周报月报的总述与主题（日报由规则算出，不用模型）", env: "REPORT_MODEL", default: DEFAULTS.report ?? "default", purposes: ["report_weekly", "report_monthly", "report_lead", "report_daily"] },
-  translate: { label: "精选全文翻译（含引用帖）", env: "TRANSLATE_MODEL", default: DEFAULTS.translate ?? "default", purposes: ["translate_body", "translate_quoted"] },
+  translate: { label: "英文文案与精选全文翻译（含引用帖）", env: "TRANSLATE_MODEL", default: DEFAULTS.translate ?? "default", purposes: ["localize_publication", "translate_body", "translate_quoted"] },
 } satisfies Record<string, Capability>;
 
 export type CapabilityKey = keyof typeof CAPABILITIES;
@@ -41,11 +41,12 @@ export function capabilities(): Record<string, Capability> {
   return all;
 }
 
-/** Names of the steps whose default model belongs to a service: what stops when that service refuses us. */
-export function stepsOnService(service: string): string[] {
-  return Object.values(capabilities())
-    .filter((c) => MODELS[c.default]?.service === service)
-    .map((c) => c.label.split("（")[0]!);
+/** Names of the steps currently using a service, including admin and environment overrides. */
+export async function stepsOnService(service: string): Promise<string[]> {
+  const sources = await modelSources();
+  return Object.entries(capabilities())
+    .filter(([key]) => MODELS[sources[key]!.model]?.service === service)
+    .map(([, c]) => c.label.split("（")[0]!);
 }
 
 let cache: { at: number; overrides: Record<string, string> } | null = null;
@@ -54,7 +55,7 @@ async function overrides(): Promise<Record<string, string>> {
   if (cache && Date.now() - cache.at < 60_000) return cache.overrides;
   const rows = await sql<{ key: string; value: { model?: string } }[]>`SELECT key, value FROM settings WHERE key LIKE 'models.%'`;
   const map: Record<string, string> = {};
-  for (const r of rows) if (r.value?.model && MODELS[r.value.model]) map[r.key.slice("models.".length)] = r.value.model;
+  for (const r of rows) if (r.value?.model) map[r.key.slice("models.".length)] = r.value.model;
   cache = { at: Date.now(), overrides: map };
   return map;
 }
@@ -77,18 +78,23 @@ export function capabilityAcceptsModel(capability: Capability, model: { vision?:
 export async function modelFor(capability: CapabilityKey | (string & {})): Promise<string> {
   const c = capabilities()[capability];
   if (!c) throw new Error(`unknown model step: ${capability}`);
-  const chosen = (await overrides())[capability] ?? process.env[c.env] ?? c.default;
+  const override = (await overrides())[capability];
+  const chosen = (override && MODELS[override] ? override : undefined) ?? process.env[c.env] ?? c.default;
   return MODELS[chosen] ? chosen : c.default;
 }
 
 /** Where the current choice comes from, for the admin page. */
-export async function modelSources(): Promise<Record<string, { model: string; source: "admin" | "env" | "default" }>> {
+export async function modelSources(): Promise<Record<string, { model: string; source: "admin" | "env" | "default"; invalid?: string }>> {
   const o = await overrides();
-  const out: Record<string, { model: string; source: "admin" | "env" | "default" }> = {};
+  const out: Record<string, { model: string; source: "admin" | "env" | "default"; invalid?: string }> = {};
   for (const [key, c] of Object.entries(capabilities())) {
-    if (o[key]) out[key] = { model: o[key]!, source: "admin" };
-    else if (process.env[c.env] && MODELS[process.env[c.env]!]) out[key] = { model: process.env[c.env]!, source: "env" };
+    const admin = o[key];
+    const env = process.env[c.env];
+    const invalid = admin && !MODELS[admin] ? admin : env && !MODELS[env] ? env : undefined;
+    if (admin && MODELS[admin]) out[key] = { model: admin, source: "admin" };
+    else if (env && MODELS[env]) out[key] = { model: env, source: "env" };
     else out[key] = { model: c.default, source: "default" };
+    if (invalid) out[key]!.invalid = invalid;
   }
   return out;
 }

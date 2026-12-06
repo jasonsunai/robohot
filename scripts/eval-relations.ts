@@ -7,7 +7,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { REPO_ROOT } from "@aihot/backend/config";
 import { closeDb, sql } from "@aihot/backend/db";
-import { PAIR_SYSTEM, PairSchema, RELATE_PROMPT_VERSION, pairUser } from "@aihot/backend/events/relate";
+import { PairSchema, RELATE_PROMPT_VERSION, pairUser } from "@aihot/backend/events/relate";
+import { evaluateDefaultPair } from "@aihot/backend/evaluation/execute";
 import { ModelOutputError, chatJson } from "@aihot/backend/providers/llm";
 import { completeReceipt } from "@aihot/backend/providers/receipts";
 import {
@@ -18,8 +19,8 @@ import {
   storyTieMetrics,
   toReportView,
   type RelationPrediction,
-} from "./eval-relations-core.ts";
-import { evalModels, pmap, positiveInt, safeReportNamePart, usageFor } from "./eval-tools.ts";
+} from "@aihot/backend/evaluation/relation-metrics";
+import { evalModels, pmap, positiveInt, safeReportNamePart, usageFor } from "@aihot/backend/evaluation/tools";
 
 const { values } = parseArgs({
   options: {
@@ -65,17 +66,7 @@ async function main() {
         shared = request !== undefined;
         if (!request) {
           request = (async () => {
-            const res = await chatJson({
-              model,
-              purpose: "eval_relation_pair",
-              subject: `relation-gold:${row.caseId}`,
-              promptVersion: RELATE_PROMPT_VERSION,
-              system: PAIR_SYSTEM,
-              user,
-              schema: PairSchema,
-              temperature: 0,
-              maxTokens: 400,
-            });
+            const res = await evaluateDefaultPair(toReportView(row.a), toReportView(row.b), model, `relation-gold:${row.caseId}`);
             await completeReceipt(sql, res.receiptId);
             return res;
           })();

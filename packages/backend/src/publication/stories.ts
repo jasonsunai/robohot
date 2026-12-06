@@ -2,10 +2,11 @@
 // v1 and MCP only see ranks and counts.
 import type { HeatPoint, HotResponse, StoryDetail, StoryReportView } from "@aihot/contracts/site";
 import { SITE } from "@aihot/site";
-import { sql } from "../db.ts";
+import { sql, type Db } from "../db.ts";
 import { cachedByKey, SHARED_ONLY } from "../lib/cache.ts";
 import { proxiedImage, proxiedImageSet } from "../media/imgproxy.ts";
 import { behindSources, currentSignals, heatSeries, sourceClocks, type HotRanking } from "../events/hot.ts";
+import { relatedEvidence, RELATED_MIN_REPORTS } from "../events/related.ts";
 import { pickRepresentative, REPRESENTATIVE_COLUMNS, type RepresentativeIdentity } from "./representative.ts";
 import { compositeCondition, evidenceCondition, listedCondition, storyReportCondition } from "./scope.ts";
 import { publicSourceName } from "./rules.ts";
@@ -126,34 +127,49 @@ async function storyContent(storyId: number, now: Date) {
 async function relatedStories(storyId: number, now: Date) {
   return sql<{ public_id: string; title: string; relation: "storyline" | "related" }[]>`
     SELECT st.public_id::text, st.title, l.relation FROM story_links l JOIN stories st ON st.id = l.other_id
-    WHERE l.story_id = ${storyId} AND st.merged_into IS NULL AND EXISTS (
+    LEFT JOIN LATERAL (
+      SELECT count(*) FILTER (WHERE valid) AS reports, bool_and(valid) AS unchanged
+      FROM ${relatedEvidence(sql`l.story_id`, sql`l.other_id`, now)} evidence
+    ) support ON l.relation = 'related'
+    WHERE l.story_id = ${storyId} AND st.merged_into IS NULL
+      AND (l.relation <> 'related' OR support.unchanged IS NOT FALSE OR support.reports >= ${RELATED_MIN_REPORTS})
+      AND EXISTS (
       SELECT 1 FROM facts f JOIN fact_articles fa ON fa.fact_id = f.id JOIN publications p ON p.article_id = fa.article_id
       JOIN sources s ON s.id = p.source_id
       WHERE f.story_id = st.id AND ${evidenceCondition()} AND ${storyReportCondition(now)}
     ) ORDER BY st.latest_at DESC NULLS LAST, st.id DESC LIMIT 8`;
 }
 
-export async function loadStoryDetail(storyId: number, now = new Date()): Promise<StoryDetail | null> {
-  const content = await storyContent(storyId, now);
-  if (!content) return null;
-  const { s, reports, developments, latestReport, firstReportAt } = content;
-  const [why] = await sql<{ p48: number; p6: number; r24: number }[]>`
+export async function storyActivity(storyId: number, now = new Date(), db: Db = sql): Promise<StoryDetail["whyHot"]> {
+  const [why] = await db<{ p48: number; p6: number; r24: number }[]>`
     WITH cs AS (SELECT * FROM ${currentSignals()} c WHERE story_id = ${storyId} AND observed_at <= ${now})
     SELECT count(DISTINCT participant_key) FILTER (WHERE observed_at > ${now}::timestamptz - interval '48 hours') AS p48,
            count(DISTINCT participant_key) FILTER (WHERE observed_at > ${now}::timestamptz - interval '6 hours'
              AND participant_key NOT IN (SELECT participant_key FROM cs x WHERE x.observed_at <= ${now}::timestamptz - interval '6 hours')) AS p6,
            count(*) FILTER (WHERE kind = 'editorial' AND observed_at > ${now}::timestamptz - interval '24 hours') AS r24
     FROM cs`;
-  const ranking = await latestHotRanking();
+  const ranking = await latestHotRanking(db);
   const entry = ranking?.entries.find((e) => e.storyId === storyId) ?? null;
-  // Only hours observed in full are drawn (the chart leaves a gap otherwise), over one comparable group.
-  const heat = await heatSeries(storyId, now);
   // Complete when none of the sources behind the last 48 hours' participants is behind on collection.
-  const behind = behindSources(await sourceClocks(), now.getTime(), true);
+  const behind = behindSources(await sourceClocks(db), now.getTime(), true);
   const [partial] = behind.length
-    ? await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM ${currentSignals()} cs WHERE story_id = ${storyId} AND source_id = ANY(${behind}::text[])
+    ? await db<{ n: number }[]>`SELECT count(*)::int AS n FROM ${currentSignals()} cs WHERE story_id = ${storyId} AND source_id = ANY(${behind}::text[])
                                   AND observed_at > ${now}::timestamptz - interval '48 hours' AND observed_at <= ${now}`
     : [{ n: 0 }];
+  return {
+      participants48h: Number(why?.p48 ?? 0),
+      newParticipants6h: Number(why?.p6 ?? 0),
+      recentReports24h: Number(why?.r24 ?? 0),
+      observationComplete: !partial?.n,
+      rank: entry?.rank ?? null,
+    };
+}
+
+export async function loadStoryDetail(storyId: number, now = new Date()): Promise<StoryDetail | null> {
+  const content = await storyContent(storyId, now);
+  if (!content) return null;
+  const { s, reports, developments, latestReport, firstReportAt } = content;
+  const [whyHot, heat] = await Promise.all([storyActivity(storyId, now), heatSeries(storyId, now)]);
   const [related, topics, texts] = await Promise.all([relatedStories(storyId, now), topicsOfStory(storyId, now), storyTexts([storyId], now)]);
   const text = texts.get(storyId)!;
   // Historical stories without listed evidence retain their latest readable report.
@@ -175,13 +191,7 @@ export async function loadStoryDetail(storyId: number, now = new Date()): Promis
     excerpt: !text.digest && !text.summary && origin?.summary ? { text: origin.summary, sourceName: publicSourceName(origin.source_name) } : null,
     latest: latest.title,
     latestReport: { id: latest.id },
-    whyHot: {
-      participants48h: Number(why?.p48 ?? 0),
-      newParticipants6h: Number(why?.p6 ?? 0),
-      recentReports24h: Number(why?.r24 ?? 0),
-      observationComplete: !partial?.n,
-      rank: entry?.rank ?? null,
-    },
+    whyHot,
     developments: developments.map((d) => ({ ...d, representative: reportView(d.representative) })),
     officialReports: reports.filter((r) => r.role !== "mention" && r.first_party).slice(0, 12).map(reportView),
     timeline: reports.slice(0, 100).map(reportView),
